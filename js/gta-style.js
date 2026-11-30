@@ -1,0 +1,92 @@
+// "GTA" dark map style — MapLibre style on OpenFreeMap's OpenMapTiles vector tiles.
+// Palette modelled on the GTA V pause-menu map: slate land, pale roads, deep
+// blue-grey water, dark olive parks, white condensed labels with dark halos.
+const C = {
+  land: '#2b3035',
+  residential: '#2e3338',
+  park: '#2c3a2e',
+  wood: '#2a372b',
+  water: '#1f3347',
+  building: '#363c42',
+  buildingLine: '#30353a',
+  path: '#646b72',
+  minor: '#878d93',
+  major: '#a9aeb3',
+  motorway: '#c3c8cc',
+  rail: '#474d53',
+  label: '#eceff1',
+  labelDim: '#b8bec4',
+  halo: '#15181b',
+};
+
+const roadWidth = (base) => [
+  'interpolate', ['exponential', 1.6], ['zoom'],
+  10, base * 0.3,
+  14, base * 1.2,
+  16, base * 3,
+  18, base * 9,
+];
+
+const font = ['Noto Sans Bold'];
+const fontReg = ['Noto Sans Regular'];
+const nameExpr = ['coalesce', ['get', 'name:latin'], ['get', 'name']];
+
+export const gtaStyle = {
+  version: 8,
+  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  sources: {
+    omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
+  },
+  layers: [
+    { id: 'bg', type: 'background', paint: { 'background-color': C.land } },
+    { id: 'residential', type: 'fill', source: 'omt', 'source-layer': 'landuse',
+      filter: ['in', ['get', 'class'], ['literal', ['residential', 'suburb', 'neighbourhood']]],
+      paint: { 'fill-color': C.residential } },
+    { id: 'wood', type: 'fill', source: 'omt', 'source-layer': 'landcover',
+      filter: ['in', ['get', 'class'], ['literal', ['wood', 'forest', 'grass', 'farmland']]],
+      paint: { 'fill-color': C.wood } },
+    { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'park', paint: { 'fill-color': C.park } },
+    { id: 'park-landuse', type: 'fill', source: 'omt', 'source-layer': 'landuse',
+      filter: ['in', ['get', 'class'], ['literal', ['park', 'cemetery', 'pitch', 'playground', 'garden']]],
+      paint: { 'fill-color': C.park } },
+    { id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': C.water } },
+    { id: 'waterway', type: 'line', source: 'omt', 'source-layer': 'waterway',
+      paint: { 'line-color': C.water, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1, 18, 6] } },
+    { id: 'building', type: 'fill', source: 'omt', 'source-layer': 'building', minzoom: 14,
+      paint: { 'fill-color': C.building, 'fill-outline-color': C.buildingLine,
+        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 15, 1] } },
+    { id: 'rail', type: 'line', source: 'omt', 'source-layer': 'transportation',
+      filter: ['==', ['get', 'class'], 'rail'],
+      paint: { 'line-color': C.rail, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.5, 18, 2.5],
+        'line-dasharray': [3, 2] } },
+    { id: 'road-path', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 13,
+      filter: ['all', ['==', ['geometry-type'], 'LineString'], ['in', ['get', 'class'], ['literal', ['path', 'track', 'bridleway']]]],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': C.path, 'line-width': roadWidth(0.45) } },
+    { id: 'road-minor', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 12,
+      filter: ['all', ['==', ['geometry-type'], 'LineString'], ['in', ['get', 'class'], ['literal', ['minor', 'service', 'pedestrian', 'raceway']]]],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': C.minor, 'line-width': roadWidth(0.8) } },
+    { id: 'road-major', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 8,
+      filter: ['all', ['==', ['geometry-type'], 'LineString'], ['in', ['get', 'class'], ['literal', ['tertiary', 'secondary', 'primary', 'trunk']]]],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': C.major, 'line-width': roadWidth(1.3) } },
+    { id: 'road-motorway', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 5,
+      filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'class'], 'motorway']],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': C.motorway, 'line-width': roadWidth(1.7) } },
+    { id: 'road-label', type: 'symbol', source: 'omt', 'source-layer': 'transportation_name', minzoom: 14,
+      layout: { 'symbol-placement': 'line', 'text-field': nameExpr, 'text-font': fontReg,
+        'text-size': ['interpolate', ['linear'], ['zoom'], 14, 10, 18, 13], 'text-letter-spacing': 0.04 },
+      paint: { 'text-color': C.labelDim, 'text-halo-color': C.halo, 'text-halo-width': 1.4 } },
+    { id: 'place-small', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 12,
+      filter: ['in', ['get', 'class'], ['literal', ['suburb', 'neighbourhood', 'quarter', 'village', 'hamlet']]],
+      layout: { 'text-field': ['upcase', nameExpr], 'text-font': font, 'text-size': 12, 'text-letter-spacing': 0.12 },
+      paint: { 'text-color': C.label, 'text-halo-color': C.halo, 'text-halo-width': 1.6 } },
+    { id: 'place-city', type: 'symbol', source: 'omt', 'source-layer': 'place',
+      filter: ['in', ['get', 'class'], ['literal', ['city', 'town']]],
+      layout: { 'text-field': ['upcase', nameExpr], 'text-font': font,
+        'text-size': ['interpolate', ['linear'], ['zoom'], 6, 12, 12, 18], 'text-letter-spacing': 0.15 },
+      paint: { 'text-color': C.label, 'text-halo-color': C.halo, 'text-halo-width': 2 } },
+  ],
+};

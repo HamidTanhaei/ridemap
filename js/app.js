@@ -2,9 +2,22 @@ import { Capacitor, registerPlugin } from '../vendor/capacitor-core.js';
 import { db } from './db.js';
 import { haversine, buildPieces, matchTrack } from './geo.js';
 import { roadsForTrack, prefetchAround } from './roads.js';
+import { gtaStyle } from './gta-style.js';
 
-const COLORS = [null, '#0ea5e9', '#22c55e', '#eab308', '#f97316', '#e11d48'];
+// Map themes. "gta" = dark vector map styled after the GTA V pause map.
+const THEMES = {
+  gta: {
+    colors: [null, '#5db6e5', '#72cc72', '#f0c850', '#ff8f2e', '#e04848'],
+    casing: '#0b0d0f', live: '#a35cff', trace: '#a35cff', traceAll: '#8a9096', acc: '#ffffff',
+  },
+  light: {
+    colors: [null, '#0ea5e9', '#22c55e', '#eab308', '#f97316', '#e11d48'],
+    casing: '#0f172a', live: '#7c3aed', trace: '#7c3aed', traceAll: '#475569', acc: '#2563eb',
+  },
+};
 const WEIGHT = [0, 5, 6, 6, 7, 8];
+let theme = localStorage.getItem('ridemap-theme') || 'gta';
+const T = () => THEMES[theme];
 const MAX_ACCURACY = 35; // m — ignore fixes worse than this
 const MIN_STEP = 3;      // m — ignore jitter smaller than this
 const MAX_SPEED = 25;    // m/s — ignore teleports
@@ -29,19 +42,55 @@ window.ridemap = { get rides() { return rides; }, get counts() { return counts; 
 
 // ---------- map ----------
 const map = L.map('map', { zoomControl: false, preferCanvas: true, attributionControl: true });
-const baseLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+const lightLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-}).addTo(map);
+});
 // If OSM's tile servers refuse us (they rate-limit apps), switch to CARTO's OSM-based street map.
 let tileErrors = 0;
-baseLayer.on('tileerror', () => {
+lightLayer.on('tileerror', () => {
   if (++tileErrors === 6) {
-    baseLayer.setUrl('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png');
+    lightLayer.setUrl('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png');
     map.attributionControl.addAttribution('&copy; <a href="https://carto.com/attributions">CARTO</a>');
   }
 });
 map.attributionControl.setPrefix(false);
+
+const webgl = (() => {
+  try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
+})();
+let gtaLayer = null;
+function makeGtaLayer() {
+  if (!gtaLayer && webgl && L.maplibreGL) {
+    gtaLayer = L.maplibreGL({
+      style: gtaStyle,
+      attribution: '&copy; <a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    });
+  }
+  return gtaLayer;
+}
+
+function applyTheme(name) {
+  theme = THEMES[name] ? name : 'gta';
+  localStorage.setItem('ridemap-theme', theme);
+  const gl = theme === 'gta' ? makeGtaLayer() : null;
+  // no WebGL → fall back to darkened raster tiles
+  document.body.classList.toggle('theme-gta', theme === 'gta');
+  document.body.classList.toggle('gta-raster', theme === 'gta' && !gl);
+  if (gl) { map.removeLayer(lightLayer); if (!map.hasLayer(gl)) gl.addTo(map); }
+  else { if (gtaLayer) map.removeLayer(gtaLayer); if (!map.hasLayer(lightLayer)) lightLayer.addTo(map); }
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'gta' ? '#0b0d0f' : '#0f172a');
+  renderLegend();
+  if (map._loaded) { renderRidden(); renderTraces(); }
+  liveLine?.setStyle({ color: T().live });
+  accCircle?.setStyle({ color: T().acc });
+}
+
+function renderLegend() {
+  const c = T().colors;
+  $('legend-row').innerHTML = ['1', '2', '3', '4', '5+']
+    .map((n, i) => `<span><i style="background:${c[i + 1]}"></i>${n}</span>`).join('');
+}
 const renderer = L.canvas({ padding: 0.5, tolerance: 8 });
 const traceLayer = L.layerGroup().addTo(map);
 const riddenLayer = L.layerGroup().addTo(map);
@@ -89,9 +138,9 @@ function renderRidden() {
   const opts = { renderer, lineCap: 'round', lineJoin: 'round', interactive: false };
   for (let b = 1; b <= 5; b++)
     if (buckets[b].length)
-      L.polyline(buckets[b], { ...opts, color: '#0f172a', weight: WEIGHT[b] + 3, opacity: 0.5 }).addTo(riddenLayer);
+      L.polyline(buckets[b], { ...opts, color: T().casing, weight: WEIGHT[b] + 3, opacity: 0.6 }).addTo(riddenLayer);
   for (let b = 1; b <= 5; b++)
-    if (buckets[b].length) L.polyline(buckets[b], { ...opts, color: COLORS[b], weight: WEIGHT[b], opacity: 0.95 }).addTo(riddenLayer);
+    if (buckets[b].length) L.polyline(buckets[b], { ...opts, color: T().colors[b], weight: WEIGHT[b], opacity: 0.95 }).addTo(riddenLayer);
   renderStats();
 }
 
@@ -102,7 +151,7 @@ function renderTraces() {
     const ll = r.points.map((p) => [p[0], p[1]]);
     L.polyline(ll, {
       renderer, interactive: false,
-      color: selectedRide ? '#7c3aed' : '#475569',
+      color: selectedRide ? T().trace : T().traceAll,
       weight: selectedRide ? 3 : 2, opacity: selectedRide ? 0.9 : 0.6, dashArray: '6 6',
     }).addTo(traceLayer);
   }
@@ -136,15 +185,28 @@ map.on('click', (e) => {
 });
 
 // ---------- position marker ----------
-function showMe(lat, lon, acc) {
+// GTA-style player arrow, pointing in the direction of travel.
+let heading = 0, prevPos = null;
+const ARROW = '<svg class="me-arrow" viewBox="0 0 24 24" width="26" height="26"><path d="M12 2 L20 21 L12 16.5 L4 21 Z"/></svg>';
+function showMe(lat, lon, acc, hdg) {
   const ll = [lat, lon];
+  if (hdg != null && !Number.isNaN(hdg)) heading = hdg;
+  else if (prevPos && haversine(prevPos, ll) > 4) {
+    const y = Math.sin((lon - prevPos[1]) * Math.PI / 180) * Math.cos(lat * Math.PI / 180);
+    const x = Math.cos(prevPos[0] * Math.PI / 180) * Math.sin(lat * Math.PI / 180) -
+      Math.sin(prevPos[0] * Math.PI / 180) * Math.cos(lat * Math.PI / 180) * Math.cos((lon - prevPos[1]) * Math.PI / 180);
+    heading = (Math.atan2(y, x) * 180) / Math.PI;
+  }
+  if (!prevPos || haversine(prevPos, ll) > 4) prevPos = ll;
   if (!meMarker) {
-    meMarker = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="me-dot"></div>', iconSize: [18, 18] }), interactive: false, zIndexOffset: 1000 }).addTo(map);
-    accCircle = L.circle(ll, { radius: acc, color: '#2563eb', weight: 1, fillOpacity: 0.08, interactive: false }).addTo(map);
+    meMarker = L.marker(ll, { icon: L.divIcon({ className: 'me-wrap', html: ARROW, iconSize: [26, 26] }), interactive: false, zIndexOffset: 1000 }).addTo(map);
+    accCircle = L.circle(ll, { radius: acc, color: T().acc, weight: 1, fillOpacity: 0.08, interactive: false }).addTo(map);
   } else {
     meMarker.setLatLng(ll);
     accCircle.setLatLng(ll).setRadius(acc);
   }
+  const svg = meMarker.getElement()?.querySelector('svg');
+  if (svg) svg.style.transform = `rotate(${heading}deg)`;
 }
 
 // ---------- location source ----------
@@ -175,7 +237,7 @@ async function startSource() {
         return;
       }
       onPosition({
-        coords: { latitude: loc.latitude, longitude: loc.longitude, accuracy: loc.accuracy, speed: loc.speed },
+        coords: { latitude: loc.latitude, longitude: loc.longitude, accuracy: loc.accuracy, speed: loc.speed, heading: loc.bearing },
         timestamp: loc.time || Date.now(),
       });
     },
@@ -200,7 +262,7 @@ function beginWatching() {
   selectedRide = null;
   renderTraces();
   liveLayer.clearLayers();
-  liveLine = L.polyline(rec.points.map((p) => [p[0], p[1]]), { renderer, color: '#7c3aed', weight: 5, opacity: 0.9, interactive: false }).addTo(liveLayer);
+  liveLine = L.polyline(rec.points.map((p) => [p[0], p[1]]), { renderer, color: T().live, weight: 5, opacity: 0.95, interactive: false }).addTo(liveLayer);
   follow = true;
   lastFixAt = Date.now();
   watchId = 1;
@@ -212,12 +274,12 @@ function beginWatching() {
 
 let saveCounter = 0;
 function onPosition(pos) {
-  const { latitude: lat, longitude: lon, accuracy: acc, speed } = pos.coords;
+  const { latitude: lat, longitude: lon, accuracy: acc, speed, heading: hdg } = pos.coords;
   const t = pos.timestamp || Date.now();
   lastFix = { lat, lon, acc, speed, t };
   lastFixAt = Date.now();
   window.ridemap.fixes++;
-  showMe(lat, lon, acc);
+  showMe(lat, lon, acc, speed > 1.5 ? hdg : null);
   if (follow) map.setView([lat, lon], zoomAtLeast(16), { animate: true });
   const gps = $('rec-gps');
   gps.textContent = `GPS ±${Math.round(acc)} m`;
@@ -427,6 +489,7 @@ function download(name, text, type) {
 
 // ---------- buttons ----------
 $('btn-start').onclick = startRide;
+$('btn-theme').onclick = () => applyTheme(theme === 'gta' ? 'light' : 'gta');
 $('btn-finish').onclick = finishRide;
 $('btn-rides').onclick = () => { renderRideList(); $('sheet').classList.toggle('hidden'); };
 $('btn-close-sheet').onclick = () => $('sheet').classList.add('hidden');
@@ -482,6 +545,8 @@ async function load() {
 }
 
 if (NATIVE) $('rec-hint').textContent = 'You can lock your phone — recording continues in the background.';
+
+applyTheme(theme);
 
 (async function boot() {
   await load();
