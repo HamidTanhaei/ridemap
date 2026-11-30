@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">RideMap</string>
+    <string name="title_activity_main">RideMap</string>
+    <string name="package_name">com.hamidtanhaei.ridemap</string>
+    <string name="custom_url_scheme">com.hamidtanhaei.ridemap</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">Ride recording</string>
+    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_tracking</string>
+    <string name="capacitor_background_geolocation_notification_color">#16a34a</string>
+</resources>

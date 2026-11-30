@@ -1,3 +1,4 @@
+import { Capacitor, registerPlugin } from '../vendor/capacitor-core.js';
 import { db } from './db.js';
 import { haversine, buildPieces, matchTrack } from './geo.js';
 import { roadsForTrack, prefetchAround } from './roads.js';
@@ -8,6 +9,9 @@ const MAX_ACCURACY = 35; // m — ignore fixes worse than this
 const MIN_STEP = 3;      // m — ignore jitter smaller than this
 const MAX_SPEED = 25;    // m/s — ignore teleports
 const GEO_OPTS = { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 };
+const NATIVE = Capacitor.isNativePlatform();
+const BgGeo = NATIVE ? registerPlugin('BackgroundGeolocation') : null;
+const Notifs = NATIVE ? registerPlugin('LocalNotifications') : null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -25,10 +29,18 @@ window.ridemap = { get rides() { return rides; }, get counts() { return counts; 
 
 // ---------- map ----------
 const map = L.map('map', { zoomControl: false, preferCanvas: true, attributionControl: true });
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+const baseLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
 }).addTo(map);
+// If OSM's tile servers refuse us (they rate-limit apps), switch to CARTO's OSM-based street map.
+let tileErrors = 0;
+baseLayer.on('tileerror', () => {
+  if (++tileErrors === 6) {
+    baseLayer.setUrl('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png');
+    map.attributionControl.addAttribution('&copy; <a href="https://carto.com/attributions">CARTO</a>');
+  }
+});
 map.attributionControl.setPrefix(false);
 const renderer = L.canvas({ padding: 0.5, tolerance: 8 });
 const traceLayer = L.layerGroup().addTo(map);
@@ -133,9 +145,46 @@ function showMe(lat, lon, acc) {
   }
 }
 
+// ---------- location source ----------
+// Browser: navigator.geolocation (stops when the screen locks).
+// Android app: native foreground service that keeps tracking with the phone locked.
+let stopSource = null;
+async function startSource() {
+  if (!NATIVE) {
+    const id = navigator.geolocation.watchPosition(onPosition, onGeoError, GEO_OPTS);
+    stopSource = () => navigator.geolocation.clearWatch(id);
+    return;
+  }
+  try { await Notifs.requestPermissions(); } catch { /* Android < 13 or denied: tracking still works */ }
+  const id = await BgGeo.addWatcher(
+    {
+      backgroundTitle: 'RideMap is recording your ride',
+      backgroundMessage: 'Tap to open RideMap',
+      requestPermissions: true,
+      stale: false,
+      distanceFilter: 0,
+    },
+    (loc, err) => {
+      if (err) {
+        if (err.code === 'NOT_AUTHORIZED') {
+          onGeoError({ code: 1 });
+          if (confirm('RideMap needs location permission to record rides. Open settings?')) BgGeo.openSettings();
+        } else onGeoError({ code: 2, message: err.message });
+        return;
+      }
+      onPosition({
+        coords: { latitude: loc.latitude, longitude: loc.longitude, accuracy: loc.accuracy, speed: loc.speed },
+        timestamp: loc.time || Date.now(),
+      });
+    },
+  );
+  stopSource = () => BgGeo.removeWatcher({ id });
+  if (!rec) stopSource(); // ride finished while the watcher was starting
+}
+
 // ---------- recording ----------
 async function startRide() {
-  if (!('geolocation' in navigator)) return toast('This browser has no GPS/location support.');
+  if (!NATIVE && !('geolocation' in navigator)) return toast('This browser has no GPS/location support.');
   rec = { key: 'active', id: Date.now().toString(36), start: Date.now(), points: [], distance: 0 };
   await db.put('state', rec);
   beginWatching();
@@ -152,7 +201,8 @@ function beginWatching() {
   liveLine = L.polyline(rec.points.map((p) => [p[0], p[1]]), { renderer, color: '#7c3aed', weight: 5, opacity: 0.9, interactive: false }).addTo(liveLayer);
   follow = true;
   lastFixAt = Date.now();
-  watchId = navigator.geolocation.watchPosition(onPosition, onGeoError, GEO_OPTS);
+  watchId = 1;
+  startSource().catch((e) => toast(`Could not start GPS: ${e.message || e}`, 6000));
   timerId = setInterval(() => { updateRecPanel(); watchdog(); }, 1000);
   updateRecPanel();
   requestWakeLock();
@@ -182,7 +232,7 @@ function onPosition(pos) {
   }
   rec.points.push([+lat.toFixed(7), +lon.toFixed(7), t, Math.round(acc)]);
   liveLine.addLatLng([lat, lon]);
-  if (++saveCounter % 5 === 0) db.put('state', rec);
+  if (++saveCounter % 5 === 0 || document.visibilityState === 'hidden') db.put('state', rec);
   if (saveCounter % 10 === 1) prefetchAround([lat, lon]); // street data ready by Finish
 }
 
@@ -201,10 +251,10 @@ function onGeoError(err) {
 // Some phones silently stop delivering positions; restart the watch if it goes quiet.
 let lastFixAt = 0;
 function watchdog() {
-  if (!rec || watchId == null) return;
+  if (NATIVE || !rec || watchId == null) return;
   if (Date.now() - lastFixAt > 20000) {
-    navigator.geolocation.clearWatch(watchId);
-    watchId = navigator.geolocation.watchPosition(onPosition, onGeoError, GEO_OPTS);
+    stopSource?.();
+    startSource();
     lastFixAt = Date.now();
   }
 }
@@ -258,8 +308,9 @@ async function finishRide() {
 }
 
 function stopWatching() {
-  if (watchId != null) navigator.geolocation.clearWatch(watchId);
+  if (watchId != null) stopSource?.();
   watchId = null;
+  stopSource = null;
   clearInterval(timerId);
   wakeLock?.release().catch(() => {});
   wakeLock = null;
@@ -424,6 +475,8 @@ async function load() {
   renderTraces();
   renderRideList();
 }
+
+if (NATIVE) $('rec-hint').textContent = 'You can lock your phone — recording continues in the background.';
 
 (async function boot() {
   await load();
