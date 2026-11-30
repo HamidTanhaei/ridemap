@@ -28,7 +28,9 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - uses: android-actions/setup-android@v3
+      # ubuntu runners ship the Android SDK (ANDROID_HOME); Gradle fetches missing platforms itself.
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Build web assets and sync into Android project
         run: |
