@@ -49,6 +49,8 @@ const liveLayer = L.layerGroup().addTo(map);
 let liveLine = null, meMarker = null, accCircle = null;
 
 map.on('dragstart', () => { follow = false; });
+// map.getZoom() is undefined until the map has a view; Math.max(undefined, z) = NaN breaks Leaflet.
+const zoomAtLeast = (z) => (map._loaded ? Math.max(map.getZoom() || 0, z) : z);
 
 // ---------- helpers ----------
 function toast(msg, ms = 3500) {
@@ -216,7 +218,7 @@ function onPosition(pos) {
   lastFixAt = Date.now();
   window.ridemap.fixes++;
   showMe(lat, lon, acc);
-  if (follow) map.setView([lat, lon], Math.max(map.getZoom(), 16), { animate: true });
+  if (follow) map.setView([lat, lon], zoomAtLeast(16), { animate: true });
   const gps = $('rec-gps');
   gps.textContent = `GPS ±${Math.round(acc)} m`;
   gps.classList.toggle('bad', acc > MAX_ACCURACY);
@@ -432,7 +434,7 @@ $('btn-traces').onclick = () => {
 };
 $('btn-locate').onclick = () => {
   follow = true;
-  if (lastFix && Date.now() - lastFix.t < 15000) return map.setView([lastFix.lat, lastFix.lon], Math.max(map.getZoom(), 16));
+  if (lastFix && Date.now() - lastFix.t < 15000) return map.setView([lastFix.lat, lastFix.lon], zoomAtLeast(16));
   navigator.geolocation?.getCurrentPosition(
     (p) => { showMe(p.coords.latitude, p.coords.longitude, p.coords.accuracy); map.setView([p.coords.latitude, p.coords.longitude], 16); },
     (e) => toast(e.code === 1 ? 'Location permission denied.' : 'Could not get your location.'),
@@ -484,6 +486,11 @@ if (NATIVE) $('rec-hint').textContent = 'You can lock your phone — recording c
   const ridden = [...counts.keys()].map((k) => segments.get(k)).filter(Boolean);
   if (active) {
     rec = active;
+    // give the map a view before anything else — otherwise no tiles load
+    const last = rec.points[rec.points.length - 1];
+    if (last) map.setView([last[0], last[1]], 16);
+    else if (ridden.length) map.fitBounds(L.latLngBounds(ridden.flatMap((s) => [s.a, s.b])), { maxZoom: 16 });
+    else map.setView([30, 10], 3);
     beginWatching();
     toast('Resumed your ride in progress.');
   } else if (ridden.length) {
