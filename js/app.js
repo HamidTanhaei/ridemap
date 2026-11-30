@@ -7,6 +7,7 @@ const WEIGHT = [0, 5, 6, 6, 7, 8];
 const MAX_ACCURACY = 35; // m — ignore fixes worse than this
 const MIN_STEP = 3;      // m — ignore jitter smaller than this
 const MAX_SPEED = 25;    // m/s — ignore teleports
+const GEO_OPTS = { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 };
 
 const $ = (id) => document.getElementById(id);
 
@@ -19,6 +20,8 @@ let rec = null;            // active recording
 let watchId = null, timerId = null, wakeLock = null;
 let follow = true, showTraces = false, selectedRide = null;
 let lastFix = null;
+// exposed for debugging / tests
+window.ridemap = { get rides() { return rides; }, get counts() { return counts; }, segments, get rec() { return rec; }, fixes: 0, geoErrors: [] };
 
 // ---------- map ----------
 const map = L.map('map', { zoomControl: false, preferCanvas: true, attributionControl: true });
@@ -148,8 +151,9 @@ function beginWatching() {
   liveLayer.clearLayers();
   liveLine = L.polyline(rec.points.map((p) => [p[0], p[1]]), { renderer, color: '#7c3aed', weight: 5, opacity: 0.9, interactive: false }).addTo(liveLayer);
   follow = true;
-  watchId = navigator.geolocation.watchPosition(onPosition, onGeoError, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
-  timerId = setInterval(updateRecPanel, 1000);
+  lastFixAt = Date.now();
+  watchId = navigator.geolocation.watchPosition(onPosition, onGeoError, GEO_OPTS);
+  timerId = setInterval(() => { updateRecPanel(); watchdog(); }, 1000);
   updateRecPanel();
   requestWakeLock();
 }
@@ -159,6 +163,8 @@ function onPosition(pos) {
   const { latitude: lat, longitude: lon, accuracy: acc, speed } = pos.coords;
   const t = pos.timestamp || Date.now();
   lastFix = { lat, lon, acc, speed, t };
+  lastFixAt = Date.now();
+  window.ridemap.fixes++;
   showMe(lat, lon, acc);
   if (follow) map.setView([lat, lon], Math.max(map.getZoom(), 16), { animate: true });
   const gps = $('rec-gps');
@@ -181,12 +187,26 @@ function onPosition(pos) {
 }
 
 function onGeoError(err) {
-  const msg = err.code === 1
-    ? 'Location permission denied. Allow location access for this site to record rides.'
-    : err.code === 3 ? 'Waiting for GPS signal…' : `GPS error: ${err.message}`;
-  $('rec-gps').textContent = err.code === 3 ? 'No GPS fix' : 'GPS error';
-  $('rec-gps').classList.add('bad');
-  toast(msg, 5000);
+  window.ridemap.geoErrors.push([err.code, Date.now()]);
+  const gps = $('rec-gps');
+  gps.classList.add('bad');
+  if (err.code === 1) {
+    gps.textContent = 'No permission';
+    toast('Location permission denied. Allow location access for this site to record rides.', 6000);
+  } else {
+    gps.textContent = 'Searching for GPS…'; // transient — the watch keeps running
+  }
+}
+
+// Some phones silently stop delivering positions; restart the watch if it goes quiet.
+let lastFixAt = 0;
+function watchdog() {
+  if (!rec || watchId == null) return;
+  if (Date.now() - lastFixAt > 20000) {
+    navigator.geolocation.clearWatch(watchId);
+    watchId = navigator.geolocation.watchPosition(onPosition, onGeoError, GEO_OPTS);
+    lastFixAt = Date.now();
+  }
 }
 
 function updateRecPanel() {
@@ -425,5 +445,3 @@ async function load() {
   matchPending();
 })();
 
-// expose for debugging / tests
-window.ridemap = { get rides() { return rides; }, get counts() { return counts; }, segments };

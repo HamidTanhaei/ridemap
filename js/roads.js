@@ -11,7 +11,7 @@ const OVERPASS = [
   'https://overpass.private.coffee/api/interpreter',
 ];
 const TILE_TTL = 1000 * 60 * 60 * 24 * 60; // refresh cached roads after 60 days
-const CONCURRENCY = 3;
+const CONCURRENCY = 2;
 const OSM_API_HEADSTART = 6000; // ms Overpass gets before the fallback starts too
 
 function slim(ways) {
