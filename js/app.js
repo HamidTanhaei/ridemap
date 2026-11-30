@@ -7,11 +7,12 @@ import { gtaStyle } from './gta-style.js';
 // Map themes. "gta" = dark vector map styled after the GTA V pause map.
 const THEMES = {
   gta: {
-    colors: [null, '#5db6e5', '#72cc72', '#f0c850', '#ff8f2e', '#e04848'],
-    casing: '#0b0d0f', live: '#a35cff', trace: '#a35cff', traceAll: '#8a9096', acc: '#ffffff',
+    // no greens here — green is reserved for parks
+    colors: [null, '#4fc3f7', '#c77dff', '#ffd54f', '#ff9f43', '#ff4d6d'],
+    casing: '#0b0d0f', live: '#ffffff', trace: '#a35cff', traceAll: '#8a9096', acc: '#ffffff',
   },
   light: {
-    colors: [null, '#0ea5e9', '#22c55e', '#eab308', '#f97316', '#e11d48'],
+    colors: [null, '#0ea5e9', '#8b5cf6', '#eab308', '#f97316', '#e11d48'],
     casing: '#0f172a', live: '#7c3aed', trace: '#7c3aed', traceAll: '#475569', acc: '#2563eb',
   },
 };
@@ -63,6 +64,11 @@ const webgl = (() => {
 let gtaLayer = null;
 function makeGtaLayer() {
   if (!gtaLayer && webgl && L.maplibreGL) {
+    // Persian/Arabic need this plugin to join letters and lay text out right-to-left
+    try {
+      if (maplibregl.getRTLTextPluginStatus() === 'unavailable')
+        maplibregl.setRTLTextPlugin(new URL('vendor/maplibre/mapbox-gl-rtl-text.js', location.href).href, false);
+    } catch (e) { console.warn('RTL plugin', e); }
     gtaLayer = L.maplibreGL({
       style: gtaStyle,
       // keep the GL canvas readable (screenshots/share) and fade tiles in like the raster map
@@ -92,7 +98,7 @@ function applyTheme(name) {
 
 function renderLegend() {
   const c = T().colors;
-  $('legend-row').innerHTML = ['1', '2', '3', '4', '5+']
+  $('legend-row').innerHTML = ['1×', '2×', '3×', '4×', '5×+']
     .map((n, i) => `<span><i style="background:${c[i + 1]}"></i>${n}</span>`).join('');
 }
 const renderer = L.canvas({ padding: 0.5, tolerance: 8 });

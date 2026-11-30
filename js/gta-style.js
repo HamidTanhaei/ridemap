@@ -4,8 +4,13 @@
 const C = {
   land: '#2b3035',
   residential: '#2e3338',
-  park: '#2c3a2e',
-  wood: '#2a372b',
+  // green spaces are deliberately bright and cheerful against the dark city
+  park: '#3f8f4e',
+  parkEdge: '#6fcf7f',
+  grass: '#3a8148',
+  wood: '#2f6e3c',
+  pitch: '#4a9a58',
+  parkLabel: '#a8f0b4',
   water: '#1f3347',
   building: '#363c42',
   buildingLine: '#30353a',
@@ -29,7 +34,8 @@ const roadWidth = (base) => [
 
 const font = ['Noto Sans Bold'];
 const fontReg = ['Noto Sans Regular'];
-const nameExpr = ['coalesce', ['get', 'name:latin'], ['get', 'name']];
+// local-language name first (e.g. Persian in Iran), Latin transliteration as fallback
+const nameExpr = ['coalesce', ['get', 'name'], ['get', 'name:latin']];
 
 export const gtaStyle = {
   version: 8,
@@ -43,12 +49,23 @@ export const gtaStyle = {
       filter: ['in', ['get', 'class'], ['literal', ['residential', 'suburb', 'neighbourhood']]],
       paint: { 'fill-color': C.residential } },
     { id: 'wood', type: 'fill', source: 'omt', 'source-layer': 'landcover',
-      filter: ['in', ['get', 'class'], ['literal', ['wood', 'forest', 'grass', 'farmland']]],
+      filter: ['in', ['get', 'class'], ['literal', ['wood', 'forest', 'farmland', 'wetland']]],
       paint: { 'fill-color': C.wood } },
-    { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'park', paint: { 'fill-color': C.park } },
+    { id: 'grass', type: 'fill', source: 'omt', 'source-layer': 'landcover',
+      filter: ['==', ['get', 'class'], 'grass'],
+      paint: { 'fill-color': C.grass } },
     { id: 'park-landuse', type: 'fill', source: 'omt', 'source-layer': 'landuse',
-      filter: ['in', ['get', 'class'], ['literal', ['park', 'cemetery', 'pitch', 'playground', 'garden']]],
+      filter: ['in', ['get', 'class'], ['literal', ['park', 'cemetery', 'garden', 'playground', 'recreation_ground', 'village_green', 'allotments']]],
       paint: { 'fill-color': C.park } },
+    { id: 'pitch', type: 'fill', source: 'omt', 'source-layer': 'landuse',
+      filter: ['in', ['get', 'class'], ['literal', ['pitch', 'stadium']]],
+      paint: { 'fill-color': C.pitch } },
+    { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'park',
+      filter: ['match', ['geometry-type'], ['MultiPolygon', 'Polygon'], true, false],
+      paint: { 'fill-color': C.park, 'fill-opacity': 0.9 } },
+    { id: 'park-outline', type: 'line', source: 'omt', 'source-layer': 'park', minzoom: 12,
+      filter: ['match', ['geometry-type'], ['MultiPolygon', 'Polygon'], true, false],
+      paint: { 'line-color': C.parkEdge, 'line-opacity': 0.55, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.5, 18, 2] } },
     { id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': C.water } },
     { id: 'waterway', type: 'line', source: 'omt', 'source-layer': 'waterway',
       paint: { 'line-color': C.water, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1, 18, 6] } },
@@ -79,6 +96,10 @@ export const gtaStyle = {
       layout: { 'symbol-placement': 'line', 'text-field': nameExpr, 'text-font': fontReg,
         'text-size': ['interpolate', ['linear'], ['zoom'], 14, 10, 18, 13], 'text-letter-spacing': 0.04 },
       paint: { 'text-color': C.labelDim, 'text-halo-color': C.halo, 'text-halo-width': 1.4 } },
+    { id: 'park-label', type: 'symbol', source: 'omt', 'source-layer': 'poi', minzoom: 14,
+      filter: ['in', ['get', 'class'], ['literal', ['park', 'garden', 'playground', 'pitch', 'golf']]],
+      layout: { 'text-field': nameExpr, 'text-font': font, 'text-size': 12, 'text-max-width': 8 },
+      paint: { 'text-color': C.parkLabel, 'text-halo-color': C.halo, 'text-halo-width': 1.5 } },
     { id: 'place-small', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 12,
       filter: ['in', ['get', 'class'], ['literal', ['suburb', 'neighbourhood', 'quarter', 'village', 'hamlet']]],
       layout: { 'text-field': ['upcase', nameExpr], 'text-font': font, 'text-size': 12, 'text-letter-spacing': 0.12 },
