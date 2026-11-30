@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from '../vendor/capacitor-core.js';
 import { db } from './db.js';
-import { haversine, buildPieces, matchTrack } from './geo.js';
+import { haversine, buildPieces, matchTrack, trackLength } from './geo.js';
+import { MotionDetector, STOP_GRACE_MS } from './motion.js';
 import { roadsForTrack, prefetchAround } from './roads.js';
 import { gtaStyle } from './gta-style.js';
 
@@ -253,33 +254,66 @@ async function startSource() {
     },
   );
   stopSource = () => BgGeo.removeWatcher({ id });
-  if (!rec) stopSource(); // ride finished while the watcher was starting
+  if (!autoMode) stopSource(); // tracking stopped while the watcher was starting
 }
 
 // ---------- recording ----------
+// Auto mode runs from the user's Start until the user's own Finish. In between, a stop of
+// STOP_GRACE_MS ends the ride where the rider stopped, and riding off again starts a new one.
+let autoMode = false;
+const motion = new MotionDetector();
+let stopAt = null; // GPS time of the last point before the rider stopped
+
+const newRec = (start, points = []) => ({
+  key: 'active', id: start.toString(36), start, points, distance: trackLength(points),
+});
+
 async function startRide() {
   if (!NATIVE && !('geolocation' in navigator)) return toast('This browser has no GPS/location support.');
-  rec = { key: 'active', id: Date.now().toString(36), start: Date.now(), points: [], distance: 0 };
+  autoMode = true;
+  await db.put('state', { key: 'auto', on: true });
+  rec = newRec(Date.now());
+  motion.reset('moving');
   await db.put('state', rec);
-  beginWatching();
+  startTracking();
+  setMode('recording');
   toast('Recording started — ride safe!');
 }
 
-function beginWatching() {
-  document.body.classList.add('recording');
-  $('btn-start').classList.add('hidden');
-  $('rec-panel').classList.remove('hidden');
-  selectedRide = null;
-  renderTraces();
-  liveLayer.clearLayers();
-  liveLine = L.polyline(rec.points.map((p) => [p[0], p[1]]), { renderer, color: T().live, weight: 5, opacity: 0.95, interactive: false }).addTo(liveLayer);
+function startTracking() {
+  if (watchId != null) return;
   follow = true;
   lastFixAt = Date.now();
   watchId = 1;
   startSource().catch((e) => toast(`Could not start GPS: ${e.message || e}`, 6000));
-  timerId = setInterval(() => { updateRecPanel(); watchdog(); }, 1000);
-  updateRecPanel();
+  timerId = setInterval(tick, 1000);
   requestWakeLock();
+}
+
+// 'recording' | 'waiting' (auto-paused between rides) | 'idle'
+function setMode(mode) {
+  document.body.classList.toggle('recording', mode !== 'idle');
+  document.body.classList.toggle('waiting', mode === 'waiting');
+  $('btn-start').classList.toggle('hidden', mode !== 'idle');
+  $('rec-panel').classList.toggle('hidden', mode === 'idle');
+  $('rec-title').textContent = mode === 'waiting' ? 'Paused — ride on to start a new ride' : 'Recording';
+  $('btn-finish').textContent = mode === 'waiting' ? '■ Stop tracking' : '■ Finish';
+  liveLayer.clearLayers();
+  liveLine = null;
+  if (mode === 'recording') {
+    selectedRide = null;
+    renderTraces();
+    liveLine = L.polyline(rec.points.map((p) => [p[0], p[1]]), { renderer, color: T().live, weight: 5, opacity: 0.95, interactive: false }).addTo(liveLayer);
+  }
+  showCountdown(null);
+  updateRecPanel();
+}
+
+function tick() {
+  updateRecPanel();
+  watchdog();
+  if (motion.tick(Date.now(), !!rec) === 'stopped') autoFinish();
+  showCountdown(rec ? motion.countdown(Date.now()) : null);
 }
 
 let saveCounter = 0;
@@ -294,7 +328,15 @@ function onPosition(pos) {
   const gps = $('rec-gps');
   gps.textContent = `GPS ±${Math.round(acc)} m`;
   gps.classList.toggle('bad', acc > MAX_ACCURACY);
-  if (!rec || acc > MAX_ACCURACY) return;
+  if (acc > MAX_ACCURACY || !autoMode) return;
+
+  const ev = motion.update({ lat, lon, t, speed }, !!rec);
+  if (ev === 'stopping') stopAt = rec.points.length ? rec.points[rec.points.length - 1][2] : t;
+  else if (ev === 'resumed') stopAt = null;
+  else if (ev === 'stopped') return autoFinish();
+  else if (ev === 'started') autoStart(motion.startedAt);
+  showCountdown(rec ? motion.countdown(t) : null);
+  if (!rec) return;
 
   const last = rec.points[rec.points.length - 1];
   if (last) {
@@ -305,9 +347,79 @@ function onPosition(pos) {
     rec.distance += d;
   }
   rec.points.push([+lat.toFixed(7), +lon.toFixed(7), t, Math.round(acc)]);
-  liveLine.addLatLng([lat, lon]);
+  liveLine?.addLatLng([lat, lon]);
   if (++saveCounter % 5 === 0 || document.visibilityState === 'hidden') db.put('state', rec);
   if (saveCounter % 10 === 1) prefetchAround([lat, lon]); // street data ready by Finish
+}
+
+// Small ring that empties while a stopped ride counts down to its automatic end.
+function showCountdown(frac) {
+  const el = $('autostop');
+  if (frac == null) { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  const left = Math.max(0, Math.ceil((1 - frac) * STOP_GRACE_MS / 1000));
+  $('autostop-s').textContent = left;
+  $('autostop-ring').style.strokeDashoffset = String(frac * 100);
+}
+
+async function autoFinish() {
+  if (!rec) return;
+  const cut = stopAt ?? (rec.points.length ? rec.points[rec.points.length - 1][2] : rec.start);
+  const points = rec.points.filter((p) => p[2] <= cut);
+  const start = rec.start, id = rec.id;
+  rec = null;
+  stopAt = null;
+  await db.del('state', 'active');
+  setMode('waiting');
+  const distance = trackLength(points);
+  if (points.length < 2 || distance < 100) return; // never really rode — nothing to save
+  navigator.vibrate?.([120, 80, 120]);
+  toast(`Stopped — ride saved (${fmtKm(distance)} km). Ride on to start a new one.`, 6000);
+  await saveRide({ id, start, end: cut, points, distance });
+}
+
+async function autoStart(since) {
+  const seed = motion.fixesSince(since).map((f) => [+f.lat.toFixed(7), +f.lon.toFixed(7), f.t, 0]);
+  rec = newRec(since, seed);
+  await db.put('state', rec);
+  setMode('recording');
+  navigator.vibrate?.(150);
+  toast('Moving again — new ride started.');
+}
+
+// The user's Finish: save the current ride (if any) and stop tracking for good.
+async function finishRide() {
+  if (!rec) {
+    autoMode = false;
+    await db.del('state', 'auto');
+    stopWatching();
+    return toast('Tracking stopped.');
+  }
+  if (rec.points.length < 2 || rec.distance < 30) {
+    if (!confirm('This ride is too short to save (no movement recorded). Discard it?')) return;
+    autoMode = false;
+    await db.del('state', 'auto');
+    stopWatching();
+    await db.del('state', 'active');
+    rec = null;
+    return toast('Ride discarded.');
+  }
+  autoMode = false;
+  await db.del('state', 'auto');
+  stopWatching();
+  const r = rec;
+  rec = null;
+  await db.del('state', 'active');
+  await saveRide({ id: r.id, start: r.start, end: Date.now(), points: r.points, distance: r.distance });
+}
+
+async function saveRide({ id, start, end, points, distance }) {
+  const ride = { id, start, end, points, distance, duration: end - start, pieces: {}, matched: false };
+  await db.put('rides', ride);
+  rides.push(ride);
+  renderStats();
+  renderRideList();
+  await matchRide(ride);
 }
 
 function onGeoError(err) {
@@ -325,7 +437,7 @@ function onGeoError(err) {
 // Some phones silently stop delivering positions; restart the watch if it goes quiet.
 let lastFixAt = 0;
 function watchdog() {
-  if (NATIVE || !rec || watchId == null) return;
+  if (NATIVE || !autoMode || watchId == null) return;
   if (Date.now() - lastFixAt > 20000) {
     stopSource?.();
     startSource();
@@ -340,49 +452,23 @@ function updateRecPanel() {
   let kmh = 0;
   if (lastFix && Date.now() - lastFix.t < 10000) {
     if (lastFix.speed != null && lastFix.speed >= 0) kmh = lastFix.speed * 3.6;
-    else {
-      const p = rec.points, n = p.length;
-      if (n > 1 && p[n - 1][2] > p[n - 2][2]) kmh = (haversine(p[n - 2], p[n - 1]) / ((p[n - 1][2] - p[n - 2][2]) / 1000)) * 3.6;
-    }
+    else if (motion.kmh != null) kmh = motion.kmh;
   }
   $('rec-speed').textContent = kmh.toFixed(1);
 }
 
 async function requestWakeLock() {
   try {
-    if ('wakeLock' in navigator && rec) wakeLock = await navigator.wakeLock.request('screen');
+    if ('wakeLock' in navigator && autoMode) wakeLock = await navigator.wakeLock.request('screen');
   } catch { /* not critical */ }
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     map.invalidateSize(); // WebView may have resized while in the background
-    if (rec) requestWakeLock();
+    if (autoMode) requestWakeLock();
   }
   if (document.visibilityState === 'hidden' && rec) db.put('state', rec);
 });
-
-async function finishRide() {
-  if (!rec) return;
-  if (rec.points.length < 2 || rec.distance < 30) {
-    if (!confirm('This ride is too short to save (no movement recorded). Discard it?')) return;
-    stopWatching();
-    await db.del('state', 'active');
-    rec = null;
-    return toast('Ride discarded.');
-  }
-  stopWatching();
-  const ride = {
-    id: rec.id, start: rec.start, end: Date.now(), points: rec.points,
-    distance: rec.distance, duration: Date.now() - rec.start, pieces: {}, matched: false,
-  };
-  rec = null;
-  await db.put('rides', ride);
-  await db.del('state', 'active');
-  rides.push(ride);
-  renderStats();
-  renderRideList();
-  await matchRide(ride);
-}
 
 function stopWatching() {
   if (watchId != null) stopSource?.();
@@ -391,10 +477,7 @@ function stopWatching() {
   clearInterval(timerId);
   wakeLock?.release().catch(() => {});
   wakeLock = null;
-  document.body.classList.remove('recording');
-  $('btn-start').classList.remove('hidden');
-  $('rec-panel').classList.add('hidden');
-  liveLayer.clearLayers();
+  setMode('idle');
 }
 
 // Snap a ride onto the street network and add it to the map.
@@ -561,16 +644,20 @@ applyTheme(theme);
 (async function boot() {
   await load();
   const active = await db.get('state', 'active');
+  const auto = await db.get('state', 'auto');
   const ridden = [...counts.keys()].map((k) => segments.get(k)).filter(Boolean);
-  if (active) {
-    rec = active;
+  if (active || auto) {
+    autoMode = true;
+    rec = active || null;
+    motion.reset(rec ? 'moving' : 'stopped');
     // give the map a view before anything else — otherwise no tiles load
-    const last = rec.points[rec.points.length - 1];
+    const last = rec?.points[rec.points.length - 1];
     if (last) map.setView([last[0], last[1]], 16);
     else if (ridden.length) map.fitBounds(L.latLngBounds(ridden.flatMap((s) => [s.a, s.b])), { maxZoom: 16 });
     else map.setView([30, 10], 3);
-    beginWatching();
-    toast('Resumed your ride in progress.');
+    startTracking();
+    setMode(rec ? 'recording' : 'waiting');
+    toast(rec ? 'Resumed your ride in progress.' : 'Waiting for you to ride on.');
   } else if (ridden.length) {
     map.fitBounds(L.latLngBounds(ridden.flatMap((s) => [s.a, s.b])), { padding: [30, 30], maxZoom: 16 });
   } else {

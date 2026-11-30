@@ -42,8 +42,12 @@
   <footer class="bottom">
     <button class="start-btn" id="btn-start">▶ Start ride</button>
     <div class="rec-panel hidden" id="rec-panel">
-      <div class="rec-head"><span class="rec-dot"></span> Recording <span class="gps" id="rec-gps">GPS…</span></div>
-      <div class="rec-metrics">
+      <div class="rec-head"><span class="rec-dot"></span> <span id="rec-title">Recording</span> <span class="gps" id="rec-gps">GPS…</span></div>
+      <div class="autostop hidden" id="autostop">
+        <svg viewBox="0 0 36 36" width="34" height="34"><circle cx="18" cy="18" r="15.9" class="ring-bg"/><circle cx="18" cy="18" r="15.9" class="ring" id="autostop-ring" pathLength="100"/></svg>
+        <div><b>Stopped</b> — ride ends in <b id="autostop-s">30</b>s<br><span>Start pedalling to keep this ride going</span></div>
+      </div>
+      <div class="rec-metrics" id="rec-metrics">
         <div><b id="rec-time">0:00</b><span>time</span></div>
         <div><b id="rec-dist">0.00</b><span>km</span></div>
         <div><b id="rec-speed">0.0</b><span>km/h</span></div>
