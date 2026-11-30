@@ -282,7 +282,10 @@ async function requestWakeLock() {
   } catch { /* not critical */ }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && rec) requestWakeLock();
+  if (document.visibilityState === 'visible') {
+    map.invalidateSize(); // WebView may have resized while in the background
+    if (rec) requestWakeLock();
+  }
   if (document.visibilityState === 'hidden' && rec) db.put('state', rec);
 });
 
