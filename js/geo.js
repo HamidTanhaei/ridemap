@@ -47,6 +47,8 @@ export function buildPieces(ways) {
   for (const w of ways) {
     if (!w.nodes || !w.geometry) continue;
     const tags = w.tags || {};
+    // sidewalks/crossings are drawn beside/across real streets and only add noise
+    if (tags.footway === 'sidewalk' || tags.footway === 'crossing') continue;
     const pen = penaltyFor(tags);
     for (let i = 0; i < w.nodes.length - 1; i++) {
       let n1 = w.nodes[i], n2 = w.nodes[i + 1];
@@ -64,6 +66,8 @@ export function buildPieces(ways) {
           a: lerp(p1, p2, j / k),
           b: lerp(p1, p2, (j + 1) / k),
           len: L / k,
+          n1,
+          n2,
           name: tags.name || '',
           hw: tags.highway || '',
           pen,
@@ -102,6 +106,7 @@ export function matchTrack(rawPoints, pieces, opts = {}) {
   const step = opts.step ?? 4;          // sample spacing along track (m)
   const passGap = opts.passGap ?? 12;   // samples away before a re-visit counts as new pass
   const maxJump = opts.maxJump ?? 250;  // GPS gaps longer than this are not interpolated
+  const stickBonus = opts.stickBonus ?? 7; // prefer staying on the road we were just on
 
   const points = thin(rawPoints.map((p) => [p[0], p[1]]));
   const result = { pieces: {}, matchedMeters: 0 };
@@ -147,12 +152,14 @@ export function matchTrack(rawPoints, pieces, opts = {}) {
   // per piece: list of passes, each = number of samples in that pass
   const state = new Map(); // key -> {last, passes:[hits]}
   let sampleIdx = 0;
+  let prev = null; // last matched piece
+  const connected = (pc) => prev && (pc.n1 === prev.n1 || pc.n1 === prev.n2 || pc.n2 === prev.n1 || pc.n2 === prev.n2);
 
   for (let i = 1; i < points.length; i++) {
     const p = P(points[i - 1]), q = P(points[i]);
     const dx = q[0] - p[0], dy = q[1] - p[1];
     const d = Math.hypot(dx, dy);
-    if (d > maxJump) { sampleIdx += passGap + 1; continue; }
+    if (d > maxJump) { sampleIdx += passGap + 1; prev = null; continue; }
     const hd = Math.atan2(dx, dy) * 180 / Math.PI;
     const n = Math.max(1, Math.ceil(d / step));
     for (let s = 0; s < n; s++) {
@@ -166,10 +173,11 @@ export function matchTrack(rawPoints, pieces, opts = {}) {
         if (angleDiff(hd, it.hd) > maxAngle) continue;
         const dist = segDist(sp, it.a, it.b);
         if (dist > maxDist) continue;
-        const score = dist + it.pc.pen;
+        const score = dist + it.pc.pen - (connected(it.pc) ? stickBonus : 0);
         if (score < bestScore) { bestScore = score; best = it; }
       }
-      if (!best) continue;
+      if (!best) { prev = null; continue; }
+      prev = best.pc;
       const key = best.pc.key;
       let st = state.get(key);
       if (!st) state.set(key, (st = { last: -Infinity, passes: [] }));
@@ -179,6 +187,7 @@ export function matchTrack(rawPoints, pieces, opts = {}) {
     }
   }
 
+  const matched = [];
   for (const [key, st] of state) {
     const pc = pieces.get(key);
     const expected = pc.len / step;
@@ -188,6 +197,25 @@ export function matchTrack(rawPoints, pieces, opts = {}) {
     if (passes) {
       result.pieces[key] = passes;
       result.matchedMeters += pc.len;
+      matched.push([pc, passes]);
+    }
+  }
+
+  // GPS can't tell a street from the cycle track running 5 m beside it, so a
+  // ride credits parallel roads/cycleways within `parallelDist` too. That keeps
+  // repeat counts consistent no matter which of the two a given ride snapped to.
+  const parallelDist = opts.parallelDist ?? 15;
+  const byKey = new Map(proj.map((it) => [it.pc.key, it]));
+  for (const [pc, passes] of matched) {
+    const it = byKey.get(pc.key);
+    const mid = [(it.a[0] + it.b[0]) / 2, (it.a[1] + it.b[1]) / 2];
+    const cands = grid.get(cellKey(Math.floor(mid[0] / CELL), Math.floor(mid[1] / CELL))) || [];
+    for (const o of cands) {
+      if (o.pc.pen || o.pc.key in result.pieces) continue;
+      if (angleDiff(it.hd, o.hd) > 20) continue;
+      const om = [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2];
+      if (segDist(om, it.a, it.b) > parallelDist && segDist(mid, o.a, o.b) > parallelDist) continue;
+      result.pieces[o.pc.key] = passes;
     }
   }
   return result;

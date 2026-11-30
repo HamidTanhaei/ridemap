@@ -1,7 +1,7 @@
 // Download (and cache) the OpenStreetMap road network around a ride.
 import { db } from './db.js';
 import { tilesForTrack, tileBBox } from './geo.js';
-import { overpassQuery } from './roads-query.js';
+import { overpassQuery, osmApiToWays } from './roads-query.js';
 
 const OVERPASS = [
   'https://overpass-api.de/api/interpreter',
@@ -35,10 +35,10 @@ async function fetchWithTimeout(url, opts, ms) {
 async function fromOverpass(bbox) {
   const body = new URLSearchParams({ data: overpassQuery(bbox) });
   let lastErr;
-  for (let round = 0; round < 2; round++) {
+  for (let round = 0; round < 1; round++) {
     for (const url of OVERPASS) {
       try {
-        const r = await fetchWithTimeout(url, { method: 'POST', body }, 90000);
+        const r = await fetchWithTimeout(url, { method: 'POST', body }, 30000);
         if (!r.ok) throw new Error(`${url} → ${r.status}`);
         const j = await r.json();
         if (j.remark && /error|timed out/i.test(j.remark) && !j.elements?.length) throw new Error(j.remark);
@@ -59,19 +59,7 @@ async function fromOsmApi([s, w, n, e]) {
     120000,
   );
   if (!r.ok) throw new Error(`OSM API ${r.status}`);
-  const j = await r.json();
-  const nodes = new Map();
-  for (const el of j.elements) if (el.type === 'node') nodes.set(el.id, el);
-  const ways = j.elements
-    .filter((el) => el.type === 'way' && el.tags?.highway && el.tags.area !== 'yes')
-    .map((el) => ({
-      ...el,
-      geometry: el.nodes.map((id) => {
-        const nd = nodes.get(id);
-        return nd ? { lat: nd.lat, lon: nd.lon } : null;
-      }),
-    }));
-  return slim(ways);
+  return slim(osmApiToWays(await r.json()));
 }
 
 // Returns all road ways covering the given track. onProgress(done, total)
