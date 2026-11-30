@@ -196,9 +196,9 @@ map.on('click', (e) => {
 });
 
 // ---------- position marker ----------
-// GTA-style player arrow, pointing in the direction of travel.
+// Cyclist marker: a top-down rider (biker.png, facing up) rotated to the direction of travel.
 let heading = 0, prevPos = null;
-const ARROW = '<svg class="me-arrow" viewBox="0 0 24 24" width="26" height="26"><path d="M12 2 L20 21 L12 16.5 L4 21 Z"/></svg>';
+const RIDER_HTML = '<div class="me-rider"><div class="me-halo"></div><img class="me-bike" src="biker.png" alt="" draggable="false"></div>';
 function showMe(lat, lon, acc, hdg) {
   const ll = [lat, lon];
   if (hdg != null && !Number.isNaN(hdg)) heading = hdg;
@@ -210,14 +210,14 @@ function showMe(lat, lon, acc, hdg) {
   }
   if (!prevPos || haversine(prevPos, ll) > 4) prevPos = ll;
   if (!meMarker) {
-    meMarker = L.marker(ll, { icon: L.divIcon({ className: 'me-wrap', html: ARROW, iconSize: [26, 26] }), interactive: false, zIndexOffset: 1000 }).addTo(map);
+    meMarker = L.marker(ll, { icon: L.divIcon({ className: 'me-wrap', html: RIDER_HTML, iconSize: [60, 60] }), interactive: false, zIndexOffset: 1000 }).addTo(map);
     accCircle = L.circle(ll, { radius: acc, color: T().acc, weight: 1, fillOpacity: 0.08, interactive: false }).addTo(map);
   } else {
     meMarker.setLatLng(ll);
     accCircle.setLatLng(ll).setRadius(acc);
   }
-  const svg = meMarker.getElement()?.querySelector('svg');
-  if (svg) svg.style.transform = `rotate(${heading}deg)`;
+  const bike = meMarker.getElement()?.querySelector('.me-bike');
+  if (bike) bike.style.transform = `translate(-50%, -50%) rotate(${heading}deg)`;
 }
 
 // ---------- location source ----------
