@@ -98,7 +98,7 @@ export function thin(points, minGap = 8) {
 // ---- Map matching ---------------------------------------------------------
 
 // Snap a GPS track onto road pieces.
-// Returns { pieces: {key: passes}, matchedMeters }
+// Returns { pieces: {key: passes}, parallel: {key: passes}, matchedMeters }
 //   passes = how many separate times this ride went over the piece.
 export function matchTrack(rawPoints, pieces, opts = {}) {
   const maxDist = opts.maxDist ?? 20;   // metres from road centreline
@@ -109,7 +109,7 @@ export function matchTrack(rawPoints, pieces, opts = {}) {
   const stickBonus = opts.stickBonus ?? 7; // prefer staying on the road we were just on
 
   const points = thin(rawPoints.map((p) => [p[0], p[1]]));
-  const result = { pieces: {}, matchedMeters: 0 };
+  const result = { pieces: {}, parallel: {}, matchedMeters: 0 };
   if (points.length < 2 || !pieces.size) return result;
 
   const P = projector(points[0][0]);
@@ -211,11 +211,11 @@ export function matchTrack(rawPoints, pieces, opts = {}) {
     const mid = [(it.a[0] + it.b[0]) / 2, (it.a[1] + it.b[1]) / 2];
     const cands = grid.get(cellKey(Math.floor(mid[0] / CELL), Math.floor(mid[1] / CELL))) || [];
     for (const o of cands) {
-      if (o.pc.pen || o.pc.key in result.pieces) continue;
+      if (o.pc.pen || o.pc.key in result.pieces || o.pc.key in result.parallel) continue;
       if (angleDiff(it.hd, o.hd) > 20) continue;
       const om = [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2];
       if (segDist(om, it.a, it.b) > parallelDist && segDist(mid, o.a, o.b) > parallelDist) continue;
-      result.pieces[o.pc.key] = passes;
+      result.parallel[o.pc.key] = passes;
     }
   }
   return result;

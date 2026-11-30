@@ -14,6 +14,7 @@ const $ = (id) => document.getElementById(id);
 let rides = [];            // all saved rides
 const segments = new Map(); // key -> {a,b,len,name}
 let counts = new Map();     // key -> times ridden (all rides)
+let ridden = new Set();     // pieces actually snapped to (for 'km of streets')
 let rec = null;            // active recording
 let watchId = null, timerId = null, wakeLock = null;
 let follow = true, showTraces = false, selectedRide = null;
@@ -54,7 +55,11 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // ---------- ridden-road layer ----------
 function recount() {
   counts = new Map();
-  for (const r of rides) for (const [k, n] of Object.entries(r.pieces || {})) counts.set(k, (counts.get(k) || 0) + n);
+  ridden = new Set();
+  for (const r of rides) {
+    for (const [k, n] of Object.entries(r.pieces || {})) { counts.set(k, (counts.get(k) || 0) + n); ridden.add(k); }
+    for (const [k, n] of Object.entries(r.parallel || {})) counts.set(k, (counts.get(k) || 0) + n);
+  }
 }
 
 function renderRidden() {
@@ -89,7 +94,7 @@ function renderTraces() {
 function renderStats() {
   let total = 0, unique = 0;
   for (const r of rides) total += r.distance || 0;
-  for (const k of counts.keys()) unique += segments.get(k)?.len || 0;
+  for (const k of ridden) unique += segments.get(k)?.len || 0;
   $('st-rides').textContent = rides.length;
   $('st-km').textContent = fmtKm(total);
   $('st-unique').textContent = fmtKm(unique);
@@ -253,23 +258,24 @@ function matchRide(ride) {
       const ways = await roadsForTrack(ride.points, (d, n) => toast(`Loading streets ${d}/${n}…`, 0));
       const pieces = buildPieces(ways);
       const m = matchTrack(ride.points, pieces);
-      const segs = Object.keys(m.pieces).map((k) => {
+      const segs = [...Object.keys(m.pieces), ...Object.keys(m.parallel)].map((k) => {
         const p = pieces.get(k);
         return { key: k, a: p.a, b: p.b, len: p.len, name: p.name };
       });
       await db.putMany('segments', segs);
       for (const s of segs) segments.set(s.key, s);
       ride.pieces = m.pieces;
+      ride.parallel = m.parallel;
       ride.matched = true;
       await db.put('rides', ride);
       recount();
       renderRidden();
       renderRideList();
       const repeat = Object.keys(m.pieces).filter((k) => counts.get(k) > 1).length;
-      const names = new Set(segs.map((s) => s.name).filter(Boolean));
+      const names = new Set(Object.keys(m.pieces).map((k) => segments.get(k).name).filter(Boolean));
       toast(`Ride saved: ${fmtKm(ride.distance)} km` +
         (names.size ? ` on ${names.size} street${names.size > 1 ? 's' : ''}` : '') +
-        (repeat ? ` · ${Math.round((repeat / Math.max(1, segs.length)) * 100)}% ridden before` : ''), 5000);
+        (repeat ? ` · ${Math.round((repeat / Math.max(1, Object.keys(m.pieces).length)) * 100)}% ridden before` : ''), 5000);
     } catch (e) {
       console.error(e);
       toast('Ride saved. Could not load street data (offline?) — will retry automatically.', 6000);

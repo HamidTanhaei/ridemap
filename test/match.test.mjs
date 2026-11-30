@@ -45,7 +45,7 @@ console.log('ways', ways.size, 'pieces', pieces.size);
 const m1 = matchTrack(ride1, pieces);
 const m2 = matchTrack(ride2, pieces);
 const counts = {};
-for (const m of [m1, m2]) for (const [k, v] of Object.entries(m.pieces)) counts[k] = (counts[k] || 0) + v;
+for (const m of [m1, m2]) for (const [k, v] of Object.entries({ ...m.parallel, ...m.pieces })) counts[k] = (counts[k] || 0) + v;
 const hist = {};
 for (const v of Object.values(counts)) hist[v] = (hist[v] || 0) + 1;
 console.log('ride1 matched m', m1.matchedMeters.toFixed(0), 'of route m', trackLength(there).toFixed(0));
