@@ -1,6 +1,6 @@
 import { db } from './db.js';
 import { haversine, buildPieces, matchTrack } from './geo.js';
-import { roadsForTrack } from './roads.js';
+import { roadsForTrack, prefetchAround } from './roads.js';
 
 const COLORS = [null, '#0ea5e9', '#22c55e', '#eab308', '#f97316', '#e11d48'];
 const WEIGHT = [0, 5, 6, 6, 7, 8];
@@ -172,6 +172,7 @@ function onPosition(pos) {
   rec.points.push([+lat.toFixed(7), +lon.toFixed(7), t, Math.round(acc)]);
   liveLine.addLatLng([lat, lon]);
   if (++saveCounter % 5 === 0) db.put('state', rec);
+  if (saveCounter % 10 === 1) prefetchAround([lat, lon]); // street data ready by Finish
 }
 
 function onGeoError(err) {
