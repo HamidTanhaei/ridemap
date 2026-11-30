@@ -135,3 +135,55 @@ body.theme-gta:not(.gta-raster) .legend-bike { display: flex; }
 body.theme-gta .autostop { border-radius: 4px; }
 body.waiting .rec-metrics, body.waiting .rec-dot { display: none; }
 body.waiting .rec-head::before { content: "⏸"; }
+
+/* ---------- Activity (Apple-Fitness-style) ---------- */
+.sheet.act, body.theme-gta .sheet.act { background: #000; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+.sheet.act .sheet-head { gap: 8px; }
+.sheet.act .sheet-head h2 { flex: 1; font-size: 22px; font-weight: 800; letter-spacing: -.01em; text-transform: none; font-style: normal; }
+.sheet.act .icon-btn { background: #1c1c1e; border-radius: 50%; box-shadow: none; }
+#btn-back { font-size: 26px; line-height: 1; padding-bottom: 3px; }
+.act .ride-list { padding: 4px 14px 24px; }
+.rings .ring-arc { transition: stroke-dasharray .6s ease; }
+.act-hero { display: flex; align-items: center; gap: 18px; background: #1c1c1e; border-radius: 18px; padding: 16px; cursor: pointer; }
+.act-hero.big { flex-direction: column; cursor: default; background: transparent; padding: 8px 0 4px; }
+.act-hero.big .act-legend { flex-direction: row; gap: 18px; text-align: center; }
+.act-hero.big .act-legend > div { align-items: center; }
+.act-kicker { font-size: 13px; font-weight: 700; color: #8e8e93; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+.act-legend { display: flex; flex-direction: column; gap: 8px; }
+.act-legend > div { display: flex; flex-direction: column; line-height: 1.1; }
+.act-label { font-size: 12px; font-weight: 600; }
+.act-legend b { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.act-legend small { font-size: 13px; font-weight: 600; opacity: .85; }
+.act-week { display: flex; justify-content: space-between; margin: 14px 2px 6px; }
+.act-day { background: none; border: 0; color: #8e8e93; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  font-size: 12px; font-weight: 600; padding: 4px 2px; border-radius: 12px; }
+.act-day.today { background: #1c1c1e; color: #fff; }
+.act-link { background: none; border: 0; color: #0a84ff; font-size: 14px; padding: 6px 2px; }
+.act-goals { background: #1c1c1e; border-radius: 14px; padding: 4px 14px; margin-bottom: 6px; }
+.act-goals label { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; font-weight: 600; font-size: 15px; }
+.act-goals label + label { border-top: 1px solid #2c2c2e; }
+.act-goals span { color: #8e8e93; font-weight: 500; }
+.act-goals input { width: 64px; background: #2c2c2e; border: 0; border-radius: 8px; color: #fff; font: inherit; padding: 6px 8px; text-align: right; }
+.act-h { font-size: 20px; font-weight: 800; margin: 20px 2px 8px; }
+.act-month { font-size: 13px; font-weight: 700; color: #8e8e93; text-transform: uppercase; letter-spacing: .04em; margin: 14px 2px 6px; }
+.act-row { width: 100%; display: flex; align-items: center; gap: 12px; background: #1c1c1e; border: 0; color: #fff;
+  border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; text-align: left; }
+.act-row-main { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.act-row-main b { font-size: 15px; }
+.act-row-main span { font-size: 13px; color: #8e8e93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.act-row-main i { font-style: normal; font-weight: 600; }
+.act-count { color: #8e8e93; font-size: 13px; white-space: nowrap; }
+.act-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 10px; }
+.act-stats > div { background: #1c1c1e; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.act-stats span { color: #8e8e93; font-size: 13px; font-weight: 600; }
+.act-stats b { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.act-stats small { font-size: 14px; color: #8e8e93; }
+.act-primary { width: 100%; background: #1c1c1e; color: #0a84ff; border: 0; border-radius: 14px; padding: 14px; font-size: 16px; font-weight: 600; }
+.act .act-ride, body.theme-gta .act .act-ride { display: flex; gap: 12px; align-items: flex-start; background: #1c1c1e; border-radius: 14px; border: 0; padding: 12px; cursor: default; }
+.act-ride .thumb { flex: none; background: #0d0d0f; border-radius: 10px; }
+.act-ride-main { flex: 1; min-width: 0; }
+.act .ride-actions button, body.theme-gta .act .ride-actions button { background: #2c2c2e; border-radius: 8px; font-size: 13px; padding: 7px 12px; }
+.act-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; padding-top: 14px; border-top: 1px solid #1c1c1e; }
+.act-foot button, body.theme-gta .act-foot button { background: #1c1c1e; color: #fff; border: 0; border-radius: 10px; padding: 9px 12px; font-size: 13px; }
+.act-foot .danger { color: #ff453a; }
+.act .empty { color: #8e8e93; }

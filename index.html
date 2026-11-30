@@ -57,17 +57,14 @@
     </div>
   </footer>
 
-  <aside class="sheet hidden" id="sheet">
+  <aside class="sheet act hidden" id="sheet">
     <div class="sheet-head">
-      <h2>Your rides</h2>
+      <button class="icon-btn small hidden" id="btn-back" aria-label="Back">‹</button>
+      <h2 id="sheet-title">Activity</h2>
       <button class="icon-btn small" id="btn-close-sheet" aria-label="Close">✕</button>
     </div>
     <div class="ride-list" id="ride-list"></div>
-    <div class="sheet-foot">
-      <button id="btn-export">Export backup</button>
-      <label class="file-btn">Import backup<input type="file" id="inp-import" accept="application/json" hidden /></label>
-      <button id="btn-clear" class="danger">Delete all</button>
-    </div>
+    <input type="file" id="inp-import" accept="application/json" hidden />
   </aside>
 
   <div class="toast hidden" id="toast"></div>

@@ -4,6 +4,7 @@ import { haversine, buildPieces, matchTrack, trackLength } from './geo.js';
 import { MotionDetector, STOP_GRACE_MS } from './motion.js';
 import { roadsForTrack, prefetchAround } from './roads.js';
 import { gtaStyle } from './gta-style.js';
+import { dailyStats, ringsSVG, ringValues, thumbSVG, maxSpeedKmh, loadGoals, saveGoals, dayKey, keyToDate, RING_COLORS } from './activity.js';
 
 // Map themes. "gta" = dark vector map styled after the GTA V pause map.
 const THEMES = {
@@ -37,7 +38,7 @@ let counts = new Map();     // key -> times ridden (all rides)
 let ridden = new Set();     // pieces actually snapped to (for 'km of streets')
 let rec = null;            // active recording
 let watchId = null, timerId = null, wakeLock = null;
-let follow = true, showTraces = false, selectedRide = null;
+let follow = true, showTraces = false, selectedRides = [];
 let lastFix = null;
 // exposed for debugging / tests
 window.ridemap = { get rides() { return rides; }, get counts() { return counts; }, segments, get rec() { return rec; }, fixes: 0, geoErrors: [] };
@@ -157,13 +158,14 @@ function renderRidden() {
 
 function renderTraces() {
   traceLayer.clearLayers();
-  const list = selectedRide ? [selectedRide] : showTraces ? rides : [];
+  const sel = selectedRides.length > 0;
+  const list = sel ? selectedRides : showTraces ? rides : [];
   for (const r of list) {
     const ll = r.points.map((p) => [p[0], p[1]]);
     L.polyline(ll, {
       renderer, interactive: false,
-      color: selectedRide ? T().trace : T().traceAll,
-      weight: selectedRide ? 3 : 2, opacity: selectedRide ? 0.9 : 0.6, dashArray: '6 6',
+      color: sel ? T().trace : T().traceAll,
+      weight: sel ? 3 : 2, opacity: sel ? 0.9 : 0.6, dashArray: '6 6',
     }).addTo(traceLayer);
   }
 }
@@ -301,7 +303,7 @@ function setMode(mode) {
   liveLayer.clearLayers();
   liveLine = null;
   if (mode === 'recording') {
-    selectedRide = null;
+    selectedRides = [];
     renderTraces();
     liveLine = L.polyline(rec.points.map((p) => [p[0], p[1]]), { renderer, color: T().live, weight: 5, opacity: 0.95, interactive: false }).addTo(liveLayer);
   }
@@ -520,50 +522,160 @@ function matchPending() {
 }
 window.addEventListener('online', matchPending);
 
-// ---------- rides sheet ----------
-function renderRideList() {
-  const el = $('ride-list');
-  if (!rides.length) {
-    el.innerHTML = '<div class="empty">No rides yet.<br>Tap <b>Start ride</b> and go cycling — the streets you ride will light up on the map.</div>';
-    return;
-  }
-  const sorted = [...rides].sort((a, b) => b.start - a.start);
-  el.innerHTML = sorted.map((r) => {
-    const kmh = r.duration ? (r.distance / (r.duration / 1000)) * 3.6 : 0;
-    const status = r.matched ? `${Object.keys(r.pieces).length} street sections` : '<span class="pending">waiting for street data</span>';
-    return `<div class="ride ${selectedRide?.id === r.id ? 'sel' : ''}" data-id="${r.id}">
-      <div class="ride-top"><span>${fmtDate(r.start)}</span><span>${fmtKm(r.distance)} km</span></div>
-      <div class="ride-meta">${fmtDur(r.duration)} · ${kmh.toFixed(1)} km/h avg · ${status}</div>
-      <div class="ride-actions">
-        <button data-act="gpx">GPX</button>
-        ${r.matched ? '' : '<button data-act="retry">Retry</button>'}
-        <button data-act="del" class="danger">Delete</button>
-      </div></div>`;
-  }).join('');
+// ---------- activity sheet ----------
+// Home: today's rings, last 7 days, history by month. Tap a day → its rings, stats and rides.
+let sheetView = 'home'; // 'home' | 'YYYY-MM-DD'
+let goalsOpen = false;
+const fmtTime = (t) => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${Math.round(m % 60)}m` : `${Math.round(m)} min`);
+const fmtDayLong = (k) => keyToDate(k).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+const n1 = (v) => (v >= 10 ? v.toFixed(0) : v.toFixed(1));
+
+function ringLegend(d, goals) {
+  const rows = [
+    ['Distance', `${n1(d?.km || 0)}`, `/${goals.km} km`],
+    ['Ride time', `${Math.round(d?.min || 0)}`, `/${goals.min} min`],
+    ['New streets', `${(d?.newKm || 0).toFixed(1)}`, `/${goals.newKm} km`],
+  ];
+  return `<div class="act-legend">${rows.map(([label, v, g], i) =>
+    `<div><span class="act-label" style="color:${RING_COLORS[i]}">${label}</span><b style="color:${RING_COLORS[i]}">${v}<small>${g}</small></b></div>`).join('')}</div>`;
 }
 
+function renderRideList() {
+  const el = $('ride-list');
+  const goals = loadGoals();
+  const days = dailyStats(rides, segments);
+  const isHome = sheetView === 'home';
+  $('btn-back').classList.toggle('hidden', isHome);
+  $('sheet-title').textContent = isHome ? 'Activity' : fmtDayLong(sheetView);
+  el.innerHTML = isHome ? homeHTML(days, goals) : dayHTML(days.get(sheetView), goals);
+}
+
+function homeHTML(days, goals) {
+  const today = dayKey(Date.now());
+  const td = days.get(today);
+  let h = `<section class="act-hero" data-day="${today}">
+    ${ringsSVG(ringValues(td, goals), 150)}
+    <div><div class="act-kicker">Today</div>${ringLegend(td, goals)}</div>
+  </section>`;
+  // last 7 days strip
+  h += '<div class="act-week">';
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const k = dayKey(d);
+    h += `<button class="act-day ${k === today ? 'today' : ''}" data-day="${k}">
+      <span>${d.toLocaleDateString(undefined, { weekday: 'narrow' })}</span>${ringsSVG(ringValues(days.get(k), goals), 38)}<span>${d.getDate()}</span></button>`;
+  }
+  h += '</div>';
+  h += `<button class="act-link" data-act="goals">${goalsOpen ? 'Done' : 'Change goals'}</button>`;
+  if (goalsOpen) {
+    h += `<div class="act-goals">
+      <label style="color:${RING_COLORS[0]}">Distance <span><input type="number" min="1" step="1" data-goal="km" value="${goals.km}"> km</span></label>
+      <label style="color:${RING_COLORS[1]}">Ride time <span><input type="number" min="5" step="5" data-goal="min" value="${goals.min}"> min</span></label>
+      <label style="color:${RING_COLORS[2]}">New streets <span><input type="number" min="0.1" step="0.1" data-goal="newKm" value="${goals.newKm}"> km</span></label>
+    </div>`;
+  }
+  // history
+  const keys = [...days.keys()].sort().reverse();
+  if (!keys.length) {
+    h += '<div class="empty">No rides yet.<br>Tap <b>Start ride</b> and go cycling — your rings fill up as you ride, and the streets you ride light up on the map.</div>';
+  } else {
+    h += '<h3 class="act-h">History</h3>';
+    let month = '';
+    for (const k of keys) {
+      const d = days.get(k), date = keyToDate(k);
+      const m = date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+      if (m !== month) { month = m; h += `<div class="act-month">${m}</div>`; }
+      h += `<button class="act-row" data-day="${k}">
+        ${ringsSVG(ringValues(d, goals), 44)}
+        <div class="act-row-main"><b>${date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}</b>
+          <span><i style="color:${RING_COLORS[0]}">${n1(d.km)} km</i> · <i style="color:${RING_COLORS[1]}">${fmtMin(d.min)}</i> · <i style="color:${RING_COLORS[2]}">${d.newKm.toFixed(1)} km new</i></span></div>
+        <span class="act-count">${d.rides.length} ride${d.rides.length > 1 ? 's' : ''} ›</span></button>`;
+    }
+  }
+  h += `<div class="act-foot"><button data-act="export">Export backup</button><button data-act="import">Import backup</button><button data-act="clear" class="danger">Delete all</button></div>`;
+  return h;
+}
+
+function dayHTML(d, goals) {
+  if (!d) return '<div class="empty">No rides on this day.</div>';
+  const avg = d.min ? d.km / (d.min / 60) : 0;
+  const top = Math.max(0, ...d.rides.map((r) => maxSpeedKmh(r.points)));
+  let h = `<section class="act-hero big">${ringsSVG(ringValues(d, goals), 190)}${ringLegend(d, goals)}</section>
+    <div class="act-stats">
+      <div><span>Rides</span><b>${d.rides.length}</b></div>
+      <div><span>Avg speed</span><b>${avg.toFixed(1)}<small> km/h</small></b></div>
+      <div><span>Top speed</span><b>${top.toFixed(1)}<small> km/h</small></b></div>
+      <div><span>Total time</span><b>${fmtMin(d.min)}</b></div>
+    </div>
+    <button class="act-primary" data-act="mapday">Show this day on the map</button>
+    <h3 class="act-h">Rides</h3>`;
+  for (const r of [...d.rides].sort((a, b) => a.start - b.start)) {
+    const kmh = r.duration ? (r.distance / (r.duration / 1000)) * 3.6 : 0;
+    const status = r.matched ? '' : '<div class="pending">waiting for street data</div>';
+    h += `<div class="ride act-ride" data-id="${r.id}">
+      ${thumbSVG(r.points)}
+      <div class="act-ride-main">
+        <div class="ride-top"><span>${fmtTime(r.start)} – ${fmtTime(r.end)}</span><span>${fmtKm(r.distance)} km</span></div>
+        <div class="ride-meta">${fmtMin(r.duration / 60000)} · ${kmh.toFixed(1)} km/h avg</div>${status}
+        <div class="ride-actions">
+          <button data-act="map">Map</button><button data-act="gpx">GPX</button>
+          ${r.matched ? '' : '<button data-act="retry">Retry</button>'}
+          <button data-act="del" class="danger">Delete</button>
+        </div>
+      </div></div>`;
+  }
+  return h;
+}
+
+function showOnMap(list) {
+  selectedRides = list;
+  renderTraces();
+  const pts = list.flatMap((r) => r.points.map((p) => [p[0], p[1]]));
+  if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [40, 40] });
+  $('sheet').classList.add('hidden');
+}
+
+$('btn-back').onclick = () => { sheetView = 'home'; renderRideList(); $('ride-list').scrollTop = 0; };
+
+$('ride-list').addEventListener('input', (e) => {
+  const k = e.target.dataset.goal;
+  if (!k) return;
+  const g = loadGoals();
+  const v = parseFloat(e.target.value);
+  if (v > 0) { g[k] = v; saveGoals(g); }
+});
+
 $('ride-list').addEventListener('click', async (e) => {
-  const card = e.target.closest('.ride');
+  const t = e.target.closest('[data-act], [data-day], .ride');
+  if (!t) return;
+  const act = t.dataset.act;
+  if (act === 'goals') { goalsOpen = !goalsOpen; return renderRideList(); }
+  if (act === 'export') return exportBackup();
+  if (act === 'import') return $('inp-import').click();
+  if (act === 'clear') return clearAll();
+  if (act === 'mapday') return showOnMap(dailyStats(rides, segments).get(sheetView)?.rides || []);
+  if (!act && t.dataset.day) {
+    if (dailyStats(rides, segments).has(t.dataset.day)) { sheetView = t.dataset.day; renderRideList(); $('ride-list').scrollTop = 0; }
+    return;
+  }
+  const card = t.closest('.ride');
   if (!card) return;
   const ride = rides.find((r) => r.id === card.dataset.id);
-  const act = e.target.dataset.act;
   if (act === 'del') {
     if (!confirm('Delete this ride? Its streets will be un-counted.')) return;
     await db.del('rides', ride.id);
     rides = rides.filter((r) => r !== ride);
-    if (selectedRide === ride) selectedRide = null;
-    recount(); renderRidden(); renderTraces(); renderRideList();
+    selectedRides = selectedRides.filter((r) => r !== ride);
+    recount(); renderRidden(); renderTraces();
+    if (!dailyStats(rides, segments).has(sheetView)) sheetView = 'home';
+    renderRideList();
   } else if (act === 'gpx') {
     download(`ride-${new Date(ride.start).toISOString().slice(0, 16).replace(':', '')}.gpx`, toGpx(ride), 'application/gpx+xml');
   } else if (act === 'retry') {
     matchRide(ride);
   } else {
-    selectedRide = selectedRide === ride ? null : ride;
-    renderTraces(); renderRideList();
-    if (selectedRide) {
-      map.fitBounds(L.latLngBounds(ride.points.map((p) => [p[0], p[1]])), { padding: [40, 40] });
-      if (innerWidth < 700) $('sheet').classList.add('hidden');
-    }
+    showOnMap([ride]);
   }
 });
 
@@ -584,8 +696,10 @@ function download(name, text, type) {
 $('btn-start').onclick = startRide;
 $('btn-theme').onclick = () => applyTheme(theme === 'gta' ? 'light' : 'gta');
 $('btn-finish').onclick = finishRide;
-$('btn-rides').onclick = () => { renderRideList(); $('sheet').classList.toggle('hidden'); };
-$('btn-close-sheet').onclick = () => $('sheet').classList.add('hidden');
+$('btn-rides').onclick = () => { sheetView = 'home'; goalsOpen = false; renderRideList(); $('sheet').classList.toggle('hidden'); };
+// tapping the map clears a ride highlight
+map.on('click', () => { if (selectedRides.length) { selectedRides = []; renderTraces(); } });
+$('btn-close-sheet').onclick = () => { $('sheet').classList.add('hidden'); if (goalsOpen) { goalsOpen = false; } };
 $('btn-traces').onclick = () => {
   showTraces = !showTraces;
   $('btn-traces').classList.toggle('active', showTraces);
@@ -600,7 +714,7 @@ $('btn-locate').onclick = () => {
     { enableHighAccuracy: true, timeout: 15000 },
   );
 };
-$('btn-export').onclick = async () => {
+async function exportBackup() {
   const data = { app: 'ridemap', version: 1, rides, segments: [...segments.values()] };
   download(`ridemap-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data), 'application/json');
 };
@@ -619,7 +733,7 @@ $('inp-import').onchange = async (e) => {
   }
   e.target.value = '';
 };
-$('btn-clear').onclick = async () => {
+async function clearAll() {
   if (!confirm('Delete ALL rides and your ridden-streets map? This cannot be undone.')) return;
   await db.clear('rides');
   await db.clear('segments');
