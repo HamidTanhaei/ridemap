@@ -55,6 +55,7 @@ lightLayer.on('tileerror', () => {
   }
 });
 map.attributionControl.setPrefix(false);
+window.ridemap.map = map;
 
 const webgl = (() => {
   try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
@@ -64,9 +65,12 @@ function makeGtaLayer() {
   if (!gtaLayer && webgl && L.maplibreGL) {
     gtaLayer = L.maplibreGL({
       style: gtaStyle,
+      // keep the GL canvas readable (screenshots/share) and fade tiles in like the raster map
+      preserveDrawingBuffer: true,
       attribution: '&copy; <a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     });
   }
+  window.ridemap.gl = gtaLayer;
   return gtaLayer;
 }
 
