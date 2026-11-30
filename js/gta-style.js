@@ -10,8 +10,8 @@ const C = {
   building: '#363c42',
   buildingLine: '#30353a',
   path: '#646b72',
-  minor: '#878d93',
-  major: '#a9aeb3',
+  minor: '#8d9399',
+  major: '#b4b9be',
   motorway: '#c3c8cc',
   rail: '#474d53',
   label: '#eceff1',
@@ -21,10 +21,10 @@ const C = {
 
 const roadWidth = (base) => [
   'interpolate', ['exponential', 1.6], ['zoom'],
-  10, base * 0.3,
-  14, base * 1.2,
-  16, base * 3,
-  18, base * 9,
+  10, base * 0.4,
+  14, base * 1.6,
+  16, base * 4,
+  18, base * 12,
 ];
 
 const font = ['Noto Sans Bold'];
