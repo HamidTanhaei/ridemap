@@ -5,6 +5,7 @@ import { MotionDetector, STOP_GRACE_MS } from './motion.js';
 import { roadsForTrack, prefetchAround } from './roads.js';
 import { gtaStyle } from './gta-style.js';
 import { createMeasure, fmtDist, profileSVG } from './measure.js';
+import { fetchWeather, createRainLayer, weatherText, weatherIcon } from './weather.js';
 import { dailyStats, ringsSVG, ringValues, thumbSVG, maxSpeedKmh, loadGoals, saveGoals, dayKey, keyToDate, RING_COLORS } from './activity.js';
 
 // Map themes. "gta" = dark vector map styled after the GTA V pause map.
@@ -790,6 +791,42 @@ async function load() {
 
 if (NATIVE) $('rec-hint').textContent = 'You can lock your phone — recording continues in the background.';
 
+// ---------- rain warning ----------
+// Checks the forecast for where you are (or the map centre) every 10 min / after moving 5 km.
+const rain = createRainLayer($('rain'));
+let wx = { state: null }, wxAt = 0, wxPos = null, wxDismissed = '';
+const wxForced = new URLSearchParams(location.search).get('wx'); // test hook: now|soon|storm|snow
+function showWeather(w) {
+  wx = w;
+  const key = w.state ? `${w.state}:${w.kind}` : '';
+  const show = !!w.state && key !== wxDismissed;
+  rain.set(show ? w : null);
+  $('weather-banner').classList.toggle('hidden', !show);
+  $('weather-banner').classList.toggle('soon', w.state === 'soon');
+  if (w.state) $('weather-icon').innerHTML = weatherIcon(w);
+  $('weather-text').textContent = weatherText(w);
+}
+async function checkWeather(force = false) {
+  if (wxForced) {
+    const demo = { now: { state: 'now', kind: 'rain', mmh: 2 }, soon: { state: 'soon', kind: 'rain', inMin: 40, prob: 80 },
+      storm: { state: 'now', kind: 'storm', mmh: 6 }, snow: { state: 'now', kind: 'snow', mmh: 1 } }[wxForced];
+    return showWeather(demo || { state: null });
+  }
+  let pos = lastFix && Date.now() - lastFix.t < 600000 ? [lastFix.lat, lastFix.lon] : null;
+  if (!pos && map._loaded && map.getZoom() >= 8) { const c = map.getCenter(); pos = [c.lat, c.lng]; }
+  if (!pos) return;
+  const moved = wxPos ? haversine(wxPos, pos) > 5000 : true;
+  if (!force && !moved && Date.now() - wxAt < 600000) return;
+  wxAt = Date.now(); wxPos = pos;
+  try { showWeather(await fetchWeather(pos[0], pos[1])); } catch (e) { console.warn('weather', e); }
+}
+$('weather-close').onclick = () => { wxDismissed = wx.state ? `${wx.state}:${wx.kind}` : ''; showWeather(wx); };
+setInterval(checkWeather, 60000);
+map.on('moveend', () => checkWeather());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') { rain.resume(); checkWeather(); } else rain.pause();
+});
+
 applyTheme(theme);
 
 (async function boot() {
@@ -819,5 +856,6 @@ applyTheme(theme);
     );
   }
   matchPending();
+  setTimeout(() => checkWeather(true), 1500);
 })();
 

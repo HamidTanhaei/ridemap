@@ -222,3 +222,16 @@ body.measuring #map { cursor: crosshair; }
 .measure-chevron { background: none; border: 0; }
 .measure-chevron span { display: inline-block; color: #fff; font-size: 13px; line-height: 1; text-shadow: 0 0 3px #000, 0 0 2px #000; }
 .measure-tools button.on { background: #ffe600; color: #0b0d0f; }
+
+/* ---------- rain warning ---------- */
+.rain { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 600; pointer-events: none; }
+.weather-banner { position: fixed; z-index: 1001; left: 50%; transform: translateX(-50%); top: calc(76px + var(--safe-t));
+  display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 80px); padding: 8px 8px 8px 12px; border-radius: 12px;
+  background: rgba(20, 60, 110, .92); color: #e6f1ff; font-size: 13px; font-weight: 600; box-shadow: 0 4px 18px rgba(0,0,0,.45);
+  border: 1px solid rgba(140, 190, 255, .45); }
+.weather-banner.soon { background: rgba(40, 52, 70, .92); }
+.weather-icon { display: grid; color: #cfe6ff; }
+.weather-banner > span:nth-child(2) { white-space: nowrap; }
+.weather-banner button { background: none; border: 0; color: #9fc4ff; font-size: 14px; padding: 2px 4px; }
+body.theme-gta .weather-banner { border-radius: 4px; }
+body.measuring .rain, body.measuring .weather-banner { display: none !important; }
