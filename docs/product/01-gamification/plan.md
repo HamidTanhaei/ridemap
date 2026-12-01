@@ -1,6 +1,6 @@
 # 01 — Gamification: trophies, streaks, records
 
-**Status:** Phase 1 in progress (2026-12-01)
+**Status:** Phase 1 shipped 2026-12-01 (APK 1.0.25) · Phase 2–3 planned
 **Owner:** Hamid · **App:** RideMap (web + Android APK)
 
 ## 1. Problem
@@ -102,3 +102,13 @@ Adds 🔥 streak days next to today's km when the streak is ≥ 2.
 - **Terrain data offline:** climb can't be computed without network. The climb stays empty and is retried later; climb trophies wait.
 - **Weather snapshot missing:** weather trophies only count rides with a snapshot, so older rides can't earn them.
 - **Native share plugin** adds `@capacitor/share` and `@capacitor/filesystem`; they must match Capacitor 9.
+
+## Rollout notes (Phase 1, 2026-12-01)
+
+- **Shipped:** 33 trophies in 8 families (`js/awards.js`), medal art (`js/medals.js`), trophy case and detail with a "series" row, share card (`js/awards-ui.js`), streak and personal records on Activity, 🔥 streak on the Today chip, ride-end celebration with confetti. Rides now save `climb` and `weather`; older rides get climb back-filled in the background.
+- **Seen trophies:** on the first launch after the update, every trophy already earned is marked as seen silently, so old trophies don't flood the first celebration. They're all visible in Awards.
+- **The celebration shows after every ride**, including auto-finished ones. For an auto-finished ride it waits until the app is next on screen.
+- **Native share** uses `@capacitor/share` + `@capacitor/filesystem` (writes the PNG to the app cache, then opens the Android share sheet). Verified that both plugins are registered in the APK; not yet tried on a real phone. The web fallback (download) was tested in headless Chrome.
+- **Test-environment note:** headless Chrome with software WebGL (SwiftShader) crashes the whole browser when the dark vector map and the trophy screens render together. UI screenshots were taken without WebGL (raster map fallback). It doesn't affect phones with a GPU, but watch for it if a low-end device misbehaves.
+- **Deviation:** the plan said the map would be hidden under the full-screen Activity sheet. Only the rain animation is paused under it; hiding the WebGL map didn't change anything in testing.
+- CI now skips the APK build for docs-only pushes.
