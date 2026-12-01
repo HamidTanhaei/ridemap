@@ -81,7 +81,7 @@ body.recording .legend { display: none; }
 .sheet-foot { display: flex; gap: 8px; padding: 12px 12px calc(12px + var(--safe-b)); border-top: 1px solid #1e293b; flex-wrap: wrap; }
 .file-btn { cursor: pointer; }
 
-.toast { position: fixed; z-index: 1200; left: 50%; transform: translateX(-50%); top: calc(84px + var(--safe-t));
+.toast { position: fixed; z-index: 1200; left: 50%; transform: translateX(-50%); top: calc(200px + var(--safe-t));
   background: #1e293b; color: var(--text); padding: 10px 16px; border-radius: 12px; font-size: 14px;
   box-shadow: 0 4px 18px rgba(0,0,0,.4); max-width: 90vw; text-align: center; }
 
@@ -225,8 +225,8 @@ body.measuring #map { cursor: crosshair; }
 
 /* ---------- rain warning ---------- */
 .rain { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 600; pointer-events: none; }
-.weather-banner { position: fixed; z-index: 1001; left: 50%; transform: translateX(-50%); top: calc(76px + var(--safe-t));
-  display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 80px); padding: 8px 8px 8px 12px; border-radius: 12px;
+.weather-banner { position: fixed; z-index: 1001; left: 10px; top: calc(146px + var(--safe-t));
+  display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 76px); padding: 8px 8px 8px 12px; border-radius: 12px;
   background: rgba(20, 60, 110, .92); color: #e6f1ff; font-size: 13px; font-weight: 600; box-shadow: 0 4px 18px rgba(0,0,0,.45);
   border: 1px solid rgba(140, 190, 255, .45); }
 .weather-banner.soon { background: rgba(40, 52, 70, .92); }
@@ -235,3 +235,19 @@ body.measuring #map { cursor: crosshair; }
 .weather-banner button { background: none; border: 0; color: #9fc4ff; font-size: 14px; padding: 2px 4px; }
 body.theme-gta .weather-banner { border-radius: 4px; }
 body.measuring .rain, body.measuring .weather-banner { display: none !important; }
+
+/* ---------- weather + air quality strip ---------- */
+.cond { position: fixed; z-index: 1000; top: calc(76px + var(--safe-t)); left: 10px; display: flex; gap: 14px;
+  padding: 8px 12px 6px; border: 0; border-radius: 14px; background: var(--panel); color: var(--text);
+  box-shadow: 0 2px 10px rgba(0,0,0,.3); backdrop-filter: blur(6px); text-align: left; }
+.cond-item { display: flex; flex-direction: column; gap: 1px; }
+.cond-val { display: flex; align-items: center; gap: 4px; }
+.cond-val span { display: grid; color: #c7c7cc; }
+.cond-val b { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cond small { font-size: 10.5px; color: var(--muted); }
+.cond.loading { opacity: .6; }
+.cond.loading .cond-val span { animation: condpulse 1s ease-in-out infinite; }
+@keyframes condpulse { 50% { opacity: .3; } }
+body.theme-gta .cond { border-radius: 4px; backdrop-filter: none; box-shadow: 0 2px 12px rgba(0,0,0,.6); }
+body.measuring .cond { display: none !important; }
+.toast { white-space: pre-line; }

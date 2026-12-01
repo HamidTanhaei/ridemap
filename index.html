@@ -28,6 +28,12 @@
     <button class="icon-btn" id="btn-rides" aria-label="Rides">☰</button>
   </header>
 
+  <button class="cond hidden" id="cond" aria-label="Weather and air quality — tap to update">
+    <div class="cond-item"><div class="cond-val"><span id="cond-wx-icon"></span><b id="cond-temp">–°</b></div><small>Weather</small></div>
+    <div class="cond-item"><div class="cond-val"><span id="cond-hum-icon"></span><b id="cond-hum">–%</b></div><small>Humidity</small></div>
+    <div class="cond-item"><div class="cond-val"><span id="cond-aqi-icon"></span><b id="cond-aqi">–</b></div><small>Air Quality</small></div>
+  </button>
+
   <div class="weather-banner hidden" id="weather-banner">
     <span class="weather-icon" id="weather-icon"></span><span id="weather-text"></span>
     <button id="weather-close" aria-label="Hide rain warning">✕</button>

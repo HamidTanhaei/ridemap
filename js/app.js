@@ -6,6 +6,7 @@ import { roadsForTrack, prefetchAround } from './roads.js';
 import { gtaStyle } from './gta-style.js';
 import { createMeasure, fmtDist, profileSVG } from './measure.js';
 import { fetchWeather, createRainLayer, weatherText, weatherIcon } from './weather.js';
+import { fetchConditions, loadCached, saveCached, REFRESH_MS, conditionName, aqiBand, weatherIconSVG, HUMIDITY_SVG, airIconSVG, ageText } from './conditions.js';
 import { dailyStats, ringsSVG, ringValues, thumbSVG, maxSpeedKmh, loadGoals, saveGoals, dayKey, keyToDate, RING_COLORS } from './activity.js';
 
 // Map themes. "gta" = dark vector map styled after the GTA V pause map.
@@ -827,6 +828,60 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') { rain.resume(); checkWeather(); } else rain.pause();
 });
 
+// ---------- weather + air quality strip ----------
+// Auto-updates at most hourly; tapping refreshes only if the data is at least an hour old.
+let cond = loadCached(), condBusy = false;
+function renderConditions() {
+  if (!cond) return;
+  $('cond').classList.remove('hidden');
+  $('cond-wx-icon').innerHTML = weatherIconSVG(cond.code, cond.day);
+  $('cond-temp').textContent = cond.temp != null ? `${Math.round(cond.temp)}°` : '–°';
+  $('cond-hum-icon').innerHTML = HUMIDITY_SVG;
+  $('cond-hum').textContent = cond.humidity != null ? `${Math.round(cond.humidity)}%` : '–%';
+  const band = aqiBand(cond.aqi);
+  $('cond-aqi-icon').innerHTML = airIconSVG(band.color);
+  $('cond-aqi').textContent = cond.aqi != null ? Math.round(cond.aqi) : '–';
+  $('cond-aqi').style.color = band.color;
+}
+function condPos() {
+  if (lastFix && Date.now() - lastFix.t < 600000) return [lastFix.lat, lastFix.lon];
+  if (map._loaded && map.getZoom() >= 8) { const c = map.getCenter(); return [c.lat, c.lng]; }
+  return null;
+}
+async function updateConditions(manual = false) {
+  const pos = condPos();
+  if (!pos || condBusy) return;
+  const stale = !cond || Date.now() - cond.at >= REFRESH_MS;
+  const far = cond && haversine([cond.lat, cond.lon], pos) > 20000; // somewhere else entirely
+  if (!stale && !far) return;
+  condBusy = true;
+  $('cond').classList.add('loading');
+  try {
+    cond = await fetchConditions(pos[0], pos[1]);
+    saveCached(cond);
+    renderConditions();
+    if (manual) toast('Weather and air quality updated.');
+  } catch (e) {
+    if (manual) toast('Could not update weather (offline?).');
+  } finally {
+    condBusy = false;
+    $('cond').classList.remove('loading');
+  }
+}
+$('cond').onclick = () => {
+  if (!cond) return updateConditions(true);
+  const band = aqiBand(cond.aqi);
+  const details = `${conditionName(cond.code)} ${Math.round(cond.temp)}° (feels ${Math.round(cond.feels)}°) · wind ${Math.round(cond.wind)} km/h · ` +
+    `air: ${band.label}${cond.pm25 != null ? `, PM2.5 ${Math.round(cond.pm25)}` : ''}`;
+  const left = REFRESH_MS - (Date.now() - cond.at);
+  if (left > 0) return toast(`${details}\nUpdated ${ageText(cond.at)} · next update in ${Math.ceil(left / 60000)} min`, 6000);
+  toast(details, 6000);
+  updateConditions(true);
+};
+renderConditions();
+setInterval(() => updateConditions(), 5 * 60000);
+map.on('moveend', () => { if (!cond) updateConditions(); });
+
 applyTheme(theme);
 
 (async function boot() {
@@ -857,5 +912,6 @@ applyTheme(theme);
   }
   matchPending();
   setTimeout(() => checkWeather(true), 1500);
+  setTimeout(() => updateConditions(), 1800);
 })();
 
