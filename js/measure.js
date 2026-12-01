@@ -1,8 +1,8 @@
 // Distance meter: tap the map to drop points; each leg shows its length, total in the corner.
-// Legs are coloured by steepness (yellow = flat → orange = steep) from DEM elevation,
+// Legs are coloured by direction and steepness (yellow = going up → green = going down) from DEM elevation,
 // with climb/descent per leg and an elevation profile for the whole line.
 import { haversine } from './geo.js';
-import { profile, gradeColor } from './elevation.js';
+import { profile, gradeColor, UP_COLOR, DOWN_COLOR } from './elevation.js';
 
 export const fmtDist = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(m < 10000 ? 2 : 1)} km`);
 
@@ -67,15 +67,15 @@ export function createMeasure(map, { onChange } = {}) {
       const mid = L.latLng((a.lat + b.lat) / 2, (a.lng + b.lng) / 2);
       L.polyline([a, b], { color: '#0b0d0f', weight: 8, opacity: 0.6, interactive: false }).addTo(layer);
       if (prof) {
-        let lu = 0, ld = 0;
-        for (let i = 1; i < prof.pts.length; i++) {
-          const dh = prof.ele[i] - prof.ele[i - 1];
-          if (dh > 0) lu += dh; else ld -= dh;
+        // climb/descent with a 3 m hysteresis so terrain-data noise doesn't add up
+        let lu = 0, ld = 0, ref = prof.ele[0];
+        for (const e of prof.ele) {
+          if (e - ref >= 3) { lu += e - ref; ref = e; } else if (ref - e >= 3) { ld += ref - e; ref = e; }
         }
         drawGradientLine(prof);
         up += lu; down += ld;
         all.push(...prof.ele.map((e, i) => ({ x: total + prof.dist[i], e })));
-        label(mid, `${fmtDist(d)}<em>↑${Math.round(lu)} m ↓${Math.round(ld)} m</em>`);
+        label(mid, `${fmtDist(d)}<em><b style="color:${UP_COLOR}">↑${Math.round(lu)} m</b> <b style="color:${DOWN_COLOR}">↓${Math.round(ld)} m</b></em>`);
       } else {
         ready = false;
         L.polyline([a, b], { color: '#ffffff', weight: 3, dashArray: '8 6', interactive: false }).addTo(layer);
@@ -165,7 +165,7 @@ export function profileSVG(prof, w = 190, h = 46) {
   const area = `M0,${h} ` + prof.map((p) => `L${X(p.x).toFixed(1)},${Y(p.e).toFixed(1)}`).join(' ') + ` L${w},${h} Z`;
   return `<svg class="measure-profile" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
     <defs><linearGradient id="mp-grad" x1="0" x2="${w}" y1="0" y2="0" gradientUnits="userSpaceOnUse">${stops}</linearGradient>
-      <linearGradient id="mp-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffb43d" stop-opacity=".35"/><stop offset="1" stop-color="#ffb43d" stop-opacity="0"/></linearGradient></defs>
+      <linearGradient id="mp-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c8ff4d" stop-opacity=".3"/><stop offset="1" stop-color="#c8ff4d" stop-opacity="0"/></linearGradient></defs>
     <path d="${area}" fill="url(#mp-fill)"/>
     <path d="${line}" fill="none" stroke="url(#mp-grad)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
     <text x="${w - 2}" y="9" text-anchor="end">${Math.round(maxE)} m</text><text x="${w - 2}" y="${h - 2}" text-anchor="end">${Math.round(minE)} m</text></svg>`;

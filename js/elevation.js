@@ -54,16 +54,18 @@ export async function profile(a, b, lengthM, step = 15) {
   const raw = await Promise.all(pts.map((p) => elevationAt(p[0], p[1])));
   if (raw.some((v) => v == null)) return null;
   const ele = raw.map((_, i) => {
-    const w = raw.slice(Math.max(0, i - 1), i + 2);
+    const w = raw.slice(Math.max(0, i - 2), i + 3); // ~60 m window
     return w.reduce((s, v) => s + v, 0) / w.length;
   });
   return { pts, ele, dist: Array.from({ length: n }, (_, i) => (lengthM * i) / (n - 1)) };
 }
 
-// Grade colour: flat = yellow → steep (≥ 10 %) = orange.
+// Direction-aware colour along the line: going up = yellow, going down = green (#33FF00),
+// flat = the blend in between. Full colour at ±6 % grade.
+export const UP_COLOR = '#ffe600', DOWN_COLOR = '#33ff00';
+const UP = [255, 230, 0], DOWN = [51, 255, 0];
 export function gradeColor(grade) {
-  const t = Math.min(1, Math.abs(grade) / 0.1);
-  const c1 = [255, 225, 77], c2 = [255, 110, 0];
-  const c = c1.map((v, i) => Math.round(v + (c2[i] - v) * t));
+  const t = Math.max(0, Math.min(1, (grade + 0.06) / 0.12)); // 0 = steep down, 1 = steep up
+  const c = DOWN.map((v, i) => Math.round(v + (UP[i] - v) * t));
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
