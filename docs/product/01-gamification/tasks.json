@@ -1,0 +1,95 @@
+[
+  {
+    "id": "G1",
+    "title": "Awards engine (pure module)",
+    "status": "todo",
+    "detail": "js/awards.js: trophy catalogue (families + tiers), replay rides chronologically to find earned trophies with earned date and ride id, progress toward the next tier, streaks (current/best), personal records. No DOM; Node-testable.",
+    "definitionOfDone": "test/awards.test.mjs passes on synthetic rides: thresholds, earned dates, streaks across day gaps, records, recompute after a ride is deleted.",
+    "children": [
+      { "id": "G1.1", "title": "Trophy catalogue (distance, long ride, climber, explorer, streak, rings, specials, weather)", "status": "todo" },
+      { "id": "G1.2", "title": "Chronological replay → earned trophies + progress", "status": "todo" },
+      { "id": "G1.3", "title": "Streaks (current + best) and personal records", "status": "todo" },
+      { "id": "G1.4", "title": "Node tests", "status": "todo" }
+    ]
+  },
+  {
+    "id": "G2",
+    "title": "Ride metadata: climb + weather snapshot",
+    "status": "todo",
+    "detail": "Compute ride.climb from Terrarium terrain tiles after matching (3 m hysteresis), back-fill old rides in the background. Store ride.weather {code,temp,aqi} from the weather strip data at ride end when fresh (< 2 h) and near (< 20 km).",
+    "definitionOfDone": "New rides save climb + weather; old rides get climb within a minute of opening the app online; offline leaves climb empty and retries.",
+    "children": [
+      { "id": "G2.1", "title": "rideClimb(points) in elevation.js", "status": "todo" },
+      { "id": "G2.2", "title": "Weather snapshot on save", "status": "todo" },
+      { "id": "G2.3", "title": "Background back-fill for old rides", "status": "todo" }
+    ]
+  },
+  {
+    "id": "G3",
+    "title": "Medal art",
+    "status": "todo",
+    "detail": "js/medals.js: SVG medal generator — tier metal gradients (bronze/silver/gold/platinum/special), family emblem icons, ribbon, gloss; grey locked state. Same SVG feeds the UI and the share card.",
+    "definitionOfDone": "All trophies render crisp at 56 px and 600 px; locked state is clearly different; reviewed in a screenshot.",
+    "children": []
+  },
+  {
+    "id": "G4",
+    "title": "Trophy case in Activity",
+    "status": "todo",
+    "detail": "Awards section on Activity home (count, latest earned, grid by family with progress bars for locked ones) and a trophy detail view (big medal with shine, description, earned date, next-tier progress, Share).",
+    "definitionOfDone": "Screens render with demo data at 390×844 without overlap; tapping a trophy opens its detail; back returns to Activity.",
+    "children": []
+  },
+  {
+    "id": "G5",
+    "title": "Shareable trophy card",
+    "status": "todo",
+    "detail": "Canvas-rendered 1080×1350 PNG (medal, name, earned line, date, rider stats, branding). Android: @capacitor/filesystem writes to cache + @capacitor/share opens the share sheet. Web: navigator.share with files, else download.",
+    "definitionOfDone": "PNG generated and visually checked; web download works; APK contains the Share/Filesystem plugins and builds.",
+    "children": [
+      { "id": "G5.1", "title": "Canvas card renderer", "status": "todo" },
+      { "id": "G5.2", "title": "Native share (Capacitor Share + Filesystem)", "status": "todo" },
+      { "id": "G5.3", "title": "Web share / download fallback", "status": "todo" }
+    ]
+  },
+  {
+    "id": "G6",
+    "title": "Streak + records in the UI",
+    "status": "todo",
+    "detail": "🔥 streak on the Today chip (≥ 2 days); Activity home shows current/best streak and personal records.",
+    "definitionOfDone": "Values match the engine for demo data; screenshot reviewed.",
+    "children": []
+  },
+  {
+    "id": "G7",
+    "title": "Ride-end celebration",
+    "status": "todo",
+    "detail": "After a ride is saved+matched (+climb): full-screen summary (rings, distance, time, climb, new streets), 'New record!' rows, new trophies popping in with confetti; tap → trophy detail/share. Seen trophies stored so each shows once.",
+    "definitionOfDone": "End-to-end with a simulated ride: the celebration appears with the expected new trophies and does not reappear on reload.",
+    "children": []
+  },
+  {
+    "id": "G8",
+    "title": "Ship Phase 1",
+    "status": "todo",
+    "detail": "Push to main → GitHub Pages + signed APK release; screenshots to Hamid; close-out commit flips statuses to done and adds Rollout notes to plan.md.",
+    "definitionOfDone": "New APK release published and downloaded/verified to contain the new files; plan.md has Rollout notes.",
+    "children": []
+  },
+  {
+    "id": "P2",
+    "title": "Phase 2 — exploration (planned)",
+    "status": "planned",
+    "detail": "Neighbourhood exploration % with district trophies, fog of war over unexplored areas, streak freeze on rainy/polluted days.",
+    "definitionOfDone": "Separate plan update before implementation.",
+    "children": []
+  },
+  {
+    "id": "P3",
+    "title": "Phase 3 — XP, quests, ghost race (planned)",
+    "status": "planned",
+    "detail": "XP + levels, daily/weekly quests, ghost race on repeated routes, ride summary share card.",
+    "definitionOfDone": "Separate plan update before implementation.",
+    "children": []
+  }
+]
