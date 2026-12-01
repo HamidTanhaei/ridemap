@@ -25,6 +25,33 @@ export function createMeasure(map, { onChange } = {}) {
     return out;
   }
 
+  // Smooth yellow→orange flow: steepness per point (smoothed), then many short pieces whose
+  // colours blend from point to point, drawn with round caps so the joins disappear.
+  function drawGradientLine(prof) {
+    const n = prof.pts.length;
+    const seg = [];
+    for (let i = 1; i < n; i++) {
+      const dx = prof.dist[i] - prof.dist[i - 1];
+      seg.push(dx ? (prof.ele[i] - prof.ele[i - 1]) / dx : 0);
+    }
+    const vg = prof.pts.map((_, i) => { // grade at each point = mean of nearby slices
+      const w = seg.slice(Math.max(0, i - 5), Math.min(seg.length, i + 4)); // ~130 m window
+      return w.length ? w.reduce((a, b) => a + b, 0) / w.length : 0;
+    });
+    const SUB = 6;
+    for (let i = 1; i < n; i++) {
+      const a = prof.pts[i - 1], b = prof.pts[i];
+      for (let k = 0; k < SUB; k++) {
+        const t0 = k / SUB, t1 = (k + 1) / SUB, tm = (t0 + t1) / 2;
+        const g = vg[i - 1] + (vg[i] - vg[i - 1]) * tm;
+        L.polyline([
+          [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0],
+          [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1],
+        ], { color: gradeColor(g), weight: 5, lineCap: 'round', interactive: false }).addTo(layer);
+      }
+    }
+  }
+
   function label(latlng, html) {
     L.marker(latlng, { interactive: false, icon: L.divIcon({ className: 'measure-label', html: `<span>${html}</span>`, iconSize: null }) }).addTo(layer);
   }
@@ -42,10 +69,10 @@ export function createMeasure(map, { onChange } = {}) {
       if (prof) {
         let lu = 0, ld = 0;
         for (let i = 1; i < prof.pts.length; i++) {
-          const dh = prof.ele[i] - prof.ele[i - 1], dx = prof.dist[i] - prof.dist[i - 1];
+          const dh = prof.ele[i] - prof.ele[i - 1];
           if (dh > 0) lu += dh; else ld -= dh;
-          L.polyline([prof.pts[i - 1], prof.pts[i]], { color: gradeColor(dx ? dh / dx : 0), weight: 5, lineCap: 'butt', interactive: false }).addTo(layer);
         }
+        drawGradientLine(prof);
         up += lu; down += ld;
         all.push(...prof.ele.map((e, i) => ({ x: total + prof.dist[i], e })));
         label(mid, `${fmtDist(d)}<em>↑${Math.round(lu)} m ↓${Math.round(ld)} m</em>`);
@@ -127,14 +154,19 @@ export function profileSVG(prof, w = 190, h = 46) {
   const maxX = prof[prof.length - 1].x || 1, minE = Math.min(...es), maxE = Math.max(...es);
   const span = Math.max(maxE - minE, 10);
   const X = (x) => (x / maxX) * w, Y = (e) => h - 3 - ((e - minE) / span) * (h - 14);
-  let segs = '';
-  for (let i = 1; i < prof.length; i++) {
-    const dx = prof[i].x - prof[i - 1].x;
-    const g = dx ? (prof[i].e - prof[i - 1].e) / dx : 0;
-    segs += `<line x1="${X(prof[i - 1].x).toFixed(1)}" y1="${Y(prof[i - 1].e).toFixed(1)}" x2="${X(prof[i].x).toFixed(1)}" y2="${Y(prof[i].e).toFixed(1)}" stroke="${gradeColor(g)}"/>`;
+  // one smooth stroke with a horizontal gradient: a colour stop at every sample
+  let stops = '';
+  for (let i = 0; i < prof.length; i++) {
+    const a = prof[Math.max(0, i - 2)], b = prof[Math.min(prof.length - 1, i + 2)];
+    const g = b.x - a.x ? (b.e - a.e) / (b.x - a.x) : 0;
+    stops += `<stop offset="${((prof[i].x / maxX) * 100).toFixed(1)}%" stop-color="${gradeColor(g)}"/>`;
   }
+  const line = prof.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.e).toFixed(1)}`).join(' ');
   const area = `M0,${h} ` + prof.map((p) => `L${X(p.x).toFixed(1)},${Y(p.e).toFixed(1)}`).join(' ') + ` L${w},${h} Z`;
   return `<svg class="measure-profile" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
-    <path d="${area}" fill="rgba(255,190,60,.18)"/><g stroke-width="2.2" stroke-linecap="round">${segs}</g>
+    <defs><linearGradient id="mp-grad" x1="0" x2="${w}" y1="0" y2="0" gradientUnits="userSpaceOnUse">${stops}</linearGradient>
+      <linearGradient id="mp-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffb43d" stop-opacity=".35"/><stop offset="1" stop-color="#ffb43d" stop-opacity="0"/></linearGradient></defs>
+    <path d="${area}" fill="url(#mp-fill)"/>
+    <path d="${line}" fill="none" stroke="url(#mp-grad)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
     <text x="${w - 2}" y="9" text-anchor="end">${Math.round(maxE)} m</text><text x="${w - 2}" y="${h - 2}" text-anchor="end">${Math.round(minE)} m</text></svg>`;
 }
