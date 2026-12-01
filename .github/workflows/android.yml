@@ -27,6 +27,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle   # fewer Maven Central downloads (it rate-limits with 429s)
 
       # ubuntu runners ship the Android SDK (ANDROID_HOME); Gradle fetches missing platforms itself.
       - name: Accept Android SDK licenses
@@ -48,7 +49,7 @@ jobs:
           export KEYSTORE_FILE="$RUNNER_TEMP/ridemap.p12"
           cd android
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon assembleRelease || (sleep 60 && ./gradlew --no-daemon assembleRelease)
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/RideMap.apk"
 
       - name: Publish release
