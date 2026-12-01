@@ -69,3 +69,32 @@ export function gradeColor(grade) {
   const c = DOWN.map((v, i) => Math.round(v + (UP[i] - v) * t));
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
+
+// Total climb (m) of a recorded ride: resample the track every ~25 m, read terrain heights,
+// smooth, then count rises with a 3 m hysteresis. Returns null if terrain data is unavailable.
+export async function rideClimb(points) {
+  if (!points || points.length < 2) return 0;
+  const R = 6371008.8, rad = Math.PI / 180;
+  const dist = (a, b) => {
+    const dLat = (b[0] - a[0]) * rad, dLon = (b[1] - a[1]) * rad;
+    const s = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+  };
+  let total = 0;
+  for (let i = 1; i < points.length; i++) total += dist(points[i - 1], points[i]);
+  const step = Math.max(25, total / 800);
+  const samples = [[points[0][0], points[0][1]]];
+  let acc = 0;
+  for (let i = 1; i < points.length; i++) {
+    acc += dist(points[i - 1], points[i]);
+    if (acc >= step) { samples.push([points[i][0], points[i][1]]); acc = 0; }
+  }
+  const raw = await Promise.all(samples.map((p) => elevationAt(p[0], p[1])));
+  if (raw.some((v) => v == null)) return null;
+  const ele = raw.map((_, i) => { const w = raw.slice(Math.max(0, i - 2), i + 3); return w.reduce((a, b) => a + b, 0) / w.length; });
+  let up = 0, ref = ele[0];
+  for (const e of ele) {
+    if (e - ref >= 3) { up += e - ref; ref = e; } else if (ref - e >= 3) ref = e;
+  }
+  return Math.round(up);
+}

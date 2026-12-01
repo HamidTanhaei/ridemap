@@ -22,7 +22,7 @@
     <span class="today-rings" id="today-rings"></span>
     <span class="today-text">
       <small>Today</small>
-      <b><span id="today-km">0.0</span><i>km</i></b>
+      <b><span id="today-km">0.0</span><i>km</i><span class="today-streak hidden" id="today-streak"></span></b>
       <em><span id="st-km">0</span> km all-time · <span id="st-unique">0</span> km of streets</em>
     </span>
     <svg class="chev" viewBox="0 0 24 24" width="16" height="16"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -100,6 +100,8 @@
       <button id="measure-exit" aria-label="Exit distance mode">✕</button>
     </div>
   </div>
+
+  <div class="celebrate hidden" id="celebrate"></div>
 
   <div class="toast glass hidden" id="toast"></div>
 

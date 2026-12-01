@@ -49,7 +49,7 @@ export function ringsSVG(values, size = 120) {
     const lap1 = Math.min(pct, 100), lap2 = Math.min(Math.max(pct - 100, 0), 100);
     const common = `cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke-width="${stroke}" pathLength="100"`;
     return `<circle ${common} stroke="${c}" opacity=".22"/>` +
-      (lap1 > 0 ? `<circle ${common} stroke="${c}" stroke-linecap="round" stroke-dasharray="${lap1} 100" class="ring-arc"/>` : '') +
+      (lap1 > 0 ? `<circle ${common} stroke="${c}" stroke-linecap="round" stroke-dasharray="${lap1} 100" class="ring-arc" style="--len:${lap1}"/>` : '') +
       (lap2 > 0 ? `<circle ${common} stroke="${c}" stroke-linecap="round" stroke-dasharray="${lap2} 100" class="ring-arc" style="filter:drop-shadow(0 0 ${stroke * 0.25}px rgba(0,0,0,.8))"/>` : '');
   }).join('');
   return `<svg class="rings" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"><g transform="rotate(-90 ${size / 2} ${size / 2})">${parts}</g></svg>`;

@@ -5,7 +5,10 @@ import { MotionDetector, STOP_GRACE_MS } from './motion.js';
 import { roadsForTrack, prefetchAround } from './roads.js';
 import { gtaStyle } from './gta-style.js';
 import { createMeasure, fmtDist, profileSVG } from './measure.js';
+import { rideClimb } from './elevation.js';
 import { fetchWeather, createRainLayer, weatherText, weatherIcon } from './weather.js';
+import { computeAwards, newTrophies, TROPHY_BY_ID } from './awards.js';
+import { awardsHomeHTML, streakRecordsHTML, awardsGridHTML, trophyDetailHTML, trophyCard, shareCanvas, celebrationHTML, confetti, flameSVG } from './awards-ui.js';
 import { fetchConditions, loadCached, saveCached, REFRESH_MS, conditionName, aqiBand, weatherIconSVG, HUMIDITY_SVG, airIconSVG, ageText } from './conditions.js';
 import { dailyStats, ringsSVG, ringValues, thumbSVG, maxSpeedKmh, loadGoals, saveGoals, dayKey, keyToDate, RING_COLORS } from './activity.js';
 
@@ -31,6 +34,7 @@ const GEO_OPTS = { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 };
 const NATIVE = Capacitor.isNativePlatform();
 const BgGeo = NATIVE ? registerPlugin('BackgroundGeolocation') : null;
 const Notifs = NATIVE ? registerPlugin('LocalNotifications') : null;
+const NativeShare = NATIVE ? { share: registerPlugin('Share'), fs: registerPlugin('Filesystem') } : null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -135,6 +139,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 // ---------- ridden-road layer ----------
 function recount() {
+  awardsCache = null;
   counts = new Map();
   ridden = new Set();
   for (const r of rides) {
@@ -184,6 +189,9 @@ function renderStats() {
   const today = dailyStats(rides, segments).get(dayKey(Date.now()));
   $('today-km').textContent = (today?.km || 0).toFixed(1);
   $('today-rings').innerHTML = ringsSVG(ringValues(today, goals), 46);
+  const st = awardsNow().streak.current;
+  $('today-streak').innerHTML = st >= 2 ? `${flameSVG}<b>${st}</b>` : '';
+  $('today-streak').classList.toggle('hidden', st < 2);
 }
 
 // Tap a highlighted street → how many times it was ridden.
@@ -425,11 +433,142 @@ async function finishRide() {
 
 async function saveRide({ id, start, end, points, distance }) {
   const ride = { id, start, end, points, distance, duration: end - start, pieces: {}, matched: false };
+  // weather at the end of the ride (for weather trophies), if the strip's data is fresh and nearby
+  const last = points[points.length - 1];
+  if (cond && Date.now() - cond.at < 2 * 3600000 && last && haversine([cond.lat, cond.lon], last) < 20000)
+    ride.weather = { code: cond.code, temp: cond.temp, aqi: cond.aqi };
+  const before = awardsNow();
   await db.put('rides', ride);
   rides.push(ride);
   renderStats();
   renderRideList();
   await matchRide(ride);
+  try {
+    const climb = await rideClimb(points);
+    if (climb != null) { ride.climb = climb; await db.put('rides', ride); }
+  } catch { /* offline: back-filled later */ }
+  awardsCache = null;
+  renderStats();
+  celebrate(ride, before);
+}
+
+// ---------- awards ----------
+let awardsCache = null;
+function awardsNow() {
+  if (!awardsCache) awardsCache = computeAwards(rides, segments, loadGoals());
+  return awardsCache;
+}
+const SEEN_KEY = 'ridemap-awards-seen';
+const loadSeen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY)); } catch { return null; } };
+const markSeen = (ids) => localStorage.setItem(SEEN_KEY, JSON.stringify([...new Set([...(loadSeen() || []), ...ids])]));
+
+const RECORD_LABEL = {
+  longest: (v) => `Longest ride · ${v.toFixed(1)} km`, fastest: (v) => `Fastest average · ${v.toFixed(1)} km/h`,
+  climb: (v) => `Biggest climb · ${Math.round(v)} m`, explore: (v) => `Most new streets · ${v.toFixed(1)} km`,
+};
+
+// Workout-style summary after a ride, with new trophies and broken records.
+function celebrate(ride, before) {
+  const after = awardsNow();
+  const fresh = newTrophies(after, loadSeen() || []).map((e) => e.id);
+  const records = Object.keys(RECORD_LABEL)
+    .filter((k) => after.records[k]?.rideId === ride.id && before.records[k])
+    .map((k) => RECORD_LABEL[k](after.records[k].value));
+  const day = dailyStats(rides, segments).get(dayKey(ride.start));
+  ride.newKm = 0;
+  if (day) {
+    const seen = new Set();
+    for (const r of [...rides].sort((a, b) => a.start - b.start)) {
+      for (const p of Object.keys(r.pieces || {})) {
+        if (!seen.has(p) && r === ride) ride.newKm += (segments.get(p)?.len || 0) / 1000;
+        seen.add(p);
+      }
+      if (r === ride) break;
+    }
+  }
+  const show = () => {
+    const el = $('celebrate');
+    el.innerHTML = celebrationHTML({
+      ride, dayVals: ringValues(day, loadGoals()), newIds: fresh, records,
+      fmt: { km: (v) => v.toFixed(v >= 100 ? 0 : 1), dur: (ms) => fmtDur(ms) },
+    }) + '<canvas class="cel-confetti"></canvas>';
+    el.classList.remove('hidden');
+    markSeen(fresh);
+    if (fresh.length || records.length) setTimeout(() => confetti(el.querySelector('.cel-confetti')), 450);
+    navigator.vibrate?.(fresh.length ? [60, 60, 120] : 40);
+  };
+  // auto-finished rides end while the phone is in a pocket: show it when the app is next visible
+  if (document.visibilityState === 'visible') show();
+  else document.addEventListener('visibilitychange', function once() {
+    if (document.visibilityState !== 'visible') return;
+    document.removeEventListener('visibilitychange', once);
+    show();
+  });
+}
+
+$('celebrate').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act], [data-trophy]');
+  if (!t) return;
+  $('celebrate').classList.add('hidden');
+  if (t.dataset.trophy) {
+    sheetView = 'awards'; viewStack = ['home'];
+    openView('trophy:' + t.dataset.trophy);
+    $('sheet').classList.remove('hidden');
+  }
+});
+
+async function shareTrophy(id, btn) {
+  const t = TROPHY_BY_ID[id];
+  btn?.classList.add('busy');
+  try {
+    const aw = awardsNow();
+    const totalKm = rides.reduce((s, r) => s + (r.distance || 0), 0) / 1000;
+    const canvas = await trophyCard(id, aw, { totalKm: totalKm.toFixed(totalKm >= 100 ? 0 : 1), streak: aw.streak.best, trophies: aw.earned.length });
+    const r = await shareCanvas(canvas, {
+      title: `${t.name} — RideMap`, text: `I earned the "${t.name}" trophy on RideMap 🚲 ${t.desc}.`,
+      filename: `ridemap-${id}.png`, native: NativeShare,
+    });
+    if (r === 'downloaded') toast('Trophy image saved — share it anywhere.');
+  } catch (e) {
+    console.error(e);
+    toast('Could not share the trophy image.');
+  } finally { btn?.classList.remove('busy'); }
+}
+
+// test hook: replay the celebration for the newest ride
+// The Activity sheet and celebration cover the whole screen on phones: hide the (WebGL) map
+// underneath while they're open so the phone isn't rendering two heavy layers at once.
+{
+  const mo = new MutationObserver(() => {
+    const covered = (!$('sheet').classList.contains('hidden') && innerWidth < 700) || !$('celebrate').classList.contains('hidden');
+    if (covered === document.body.classList.contains('covered')) return;
+    document.body.classList.toggle('covered', covered);
+    if (!covered) setTimeout(() => map.invalidateSize(), 0);
+  });
+  for (const id of ['sheet', 'celebrate']) mo.observe($(id), { attributes: true, attributeFilter: ['class'] });
+}
+
+window.ridemap.celebrateLast = () => {
+  const last = [...rides].sort((a, b) => a.start - b.start).at(-1);
+  localStorage.setItem(SEEN_KEY, '[]');
+  celebrate(last, computeAwards(rides.filter((r) => r !== last), segments, loadGoals()));
+};
+
+// Fill in climb for rides saved before climb tracking existed (quietly, one at a time).
+let backfilling = false;
+async function backfillClimb() {
+  if (backfilling || !navigator.onLine) return;
+  backfilling = true;
+  let changed = 0;
+  try {
+    for (const r of [...rides]) {
+      if (r.climb != null || !r.points || r.points.length < 2) continue;
+      const c = await rideClimb(r.points).catch(() => null);
+      if (c == null) break; // terrain data unavailable — try again later
+      r.climb = c; await db.put('rides', r); changed++;
+    }
+  } finally { backfilling = false; }
+  if (changed) { awardsCache = null; renderStats(); if (!$('sheet').classList.contains('hidden')) renderRideList(); }
 }
 
 function onGeoError(err) {
@@ -532,7 +671,8 @@ window.addEventListener('online', matchPending);
 
 // ---------- activity sheet ----------
 // Home: today's rings, last 7 days, history by month. Tap a day → its rings, stats and rides.
-let sheetView = 'home'; // 'home' | 'YYYY-MM-DD'
+let sheetView = 'home'; // 'home' | 'YYYY-MM-DD' | 'awards' | 'trophy:<id>'
+let viewStack = [];
 let goalsOpen = false;
 const fmtTime = (t) => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${Math.round(m % 60)}m` : `${Math.round(m)} min`);
@@ -555,8 +695,17 @@ function renderRideList() {
   const days = dailyStats(rides, segments);
   const isHome = sheetView === 'home';
   $('btn-back').classList.toggle('hidden', isHome);
-  $('sheet-title').textContent = isHome ? 'Activity' : fmtDayLong(sheetView);
-  el.innerHTML = isHome ? homeHTML(days, goals) : dayHTML(days.get(sheetView), goals);
+  const aw = awardsNow();
+  if (sheetView === 'awards') {
+    $('sheet-title').textContent = 'Awards';
+    el.innerHTML = awardsGridHTML(aw);
+  } else if (sheetView.startsWith('trophy:')) {
+    $('sheet-title').textContent = '';
+    el.innerHTML = trophyDetailHTML(sheetView.slice(7), aw);
+  } else {
+    $('sheet-title').textContent = isHome ? 'Activity' : fmtDayLong(sheetView);
+    el.innerHTML = isHome ? homeHTML(days, goals) : dayHTML(days.get(sheetView), goals);
+  }
 }
 
 function homeHTML(days, goals) {
@@ -583,6 +732,9 @@ function homeHTML(days, goals) {
       <label style="color:${RING_COLORS[2]}">New streets <span><input type="number" min="0.1" step="0.1" data-goal="newKm" value="${goals.newKm}"> km</span></label>
     </div>`;
   }
+  const aw = awardsNow();
+  h += awardsHomeHTML(aw);
+  h += streakRecordsHTML(aw, { km: (v) => n1(v) });
   // history
   const keys = [...days.keys()].sort().reverse();
   if (!keys.length) {
@@ -644,27 +796,31 @@ function showOnMap(list) {
   $('sheet').classList.add('hidden');
 }
 
-$('btn-back').onclick = () => { sheetView = 'home'; renderRideList(); $('ride-list').scrollTop = 0; };
+function openView(v) { viewStack.push(sheetView); sheetView = v; renderRideList(); $('ride-list').scrollTop = 0; }
+$('btn-back').onclick = () => { sheetView = viewStack.pop() || 'home'; renderRideList(); $('ride-list').scrollTop = 0; };
 
 $('ride-list').addEventListener('input', (e) => {
   const k = e.target.dataset.goal;
   if (!k) return;
   const g = loadGoals();
   const v = parseFloat(e.target.value);
-  if (v > 0) { g[k] = v; saveGoals(g); }
+  if (v > 0) { g[k] = v; saveGoals(g); awardsCache = null; }
 });
 
 $('ride-list').addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-act], [data-day], .ride');
+  const t = e.target.closest('[data-act], [data-day], [data-trophy], .ride');
   if (!t) return;
   const act = t.dataset.act;
+  if (act === 'awards') return openView('awards');
+  if (act === 'share') return shareTrophy(t.dataset.trophy, t);
+  if (!act && t.dataset.trophy) return openView('trophy:' + t.dataset.trophy);
   if (act === 'goals') { goalsOpen = !goalsOpen; return renderRideList(); }
   if (act === 'export') return exportBackup();
   if (act === 'import') return $('inp-import').click();
   if (act === 'clear') return clearAll();
   if (act === 'mapday') return showOnMap(dailyStats(rides, segments).get(sheetView)?.rides || []);
   if (!act && t.dataset.day) {
-    if (dailyStats(rides, segments).has(t.dataset.day)) { sheetView = t.dataset.day; renderRideList(); $('ride-list').scrollTop = 0; }
+    if (dailyStats(rides, segments).has(t.dataset.day)) openView(t.dataset.day);
     return;
   }
   const card = t.closest('.ride');
@@ -739,7 +895,7 @@ $('measure-exit').onclick = () => {
 };
 $('btn-theme').onclick = () => applyTheme(theme === 'gta' ? 'light' : 'gta');
 $('btn-finish').onclick = finishRide;
-$('btn-rides').onclick = () => { sheetView = 'home'; goalsOpen = false; renderRideList(); $('sheet').classList.toggle('hidden'); };
+$('btn-rides').onclick = () => { sheetView = 'home'; viewStack = []; goalsOpen = false; renderRideList(); $('sheet').classList.toggle('hidden'); };
 // tapping the map clears a ride highlight
 map.on('click', () => { if (!measure.active && selectedRides.length) { selectedRides = []; renderTraces(); } });
 $('btn-close-sheet').onclick = () => { $('sheet').classList.add('hidden'); if (goalsOpen) { goalsOpen = false; } };
@@ -917,5 +1073,8 @@ applyTheme(theme);
   matchPending();
   setTimeout(() => checkWeather(true), 1500);
   setTimeout(() => updateConditions(), 1800);
+  if (loadSeen() == null) markSeen(awardsNow().earned.map((e) => e.id)); // don't celebrate old trophies
+  setTimeout(backfillClimb, 4000);
+  addEventListener('online', backfillClimb);
 })();
 
