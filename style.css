@@ -25,17 +25,6 @@ button { font: inherit; cursor: pointer; }
 .icon-btn.small { width: 36px; height: 36px; font-size: 16px; }
 .icon-btn.active { background: #2563eb; }
 
-.topbar { position: fixed; top: calc(10px + var(--safe-t)); left: 10px; right: 10px; z-index: 1000;
-  display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 16px;
-  background: var(--panel); box-shadow: 0 4px 18px rgba(0,0,0,.35); backdrop-filter: blur(6px); }
-.brand { font-weight: 700; font-size: 17px; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
-.brand .logo { width: 28px; height: 28px; }
-.stats { flex: 1; display: flex; justify-content: center; gap: 16px; }
-.stats div { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
-.stats b { font-size: 16px; }
-.stats span { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-@media (max-width: 440px) { .brand { display: none; } .stats { justify-content: space-around; gap: 6px; } }
-
 .fab-col { position: fixed; right: 10px; top: calc(86px + var(--safe-t)); z-index: 1000; display: flex; flex-direction: column; gap: 8px; }
 
 .legend { position: fixed; left: 10px; bottom: calc(96px + var(--safe-b)); z-index: 999; background: var(--panel);
@@ -99,27 +88,6 @@ body:not(.theme-gta).recording:not(.waiting) .me-halo { background: rgba(37,99,2
 .leaflet-popup-content { font-size: 14px; }
 .leaflet-control-attribution { font-size: 10px; }
 
-/* ---------- GTA theme HUD ---------- */
-body.theme-gta { --panel: rgba(8, 9, 11, 0.86); --muted: #9aa1a8; background: #0b0d0f;
-  font-family: "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif; }
-body.theme-gta .topbar, body.theme-gta .rec-panel, body.theme-gta .legend, body.theme-gta .icon-btn,
-body.theme-gta .toast { border-radius: 4px; backdrop-filter: none; box-shadow: 0 2px 12px rgba(0,0,0,.6); }
-body.theme-gta .topbar { border-top: 3px solid #a35cff; }
-body.theme-gta .brand { text-transform: uppercase; letter-spacing: .06em; font-style: italic; font-weight: 800; }
-body.theme-gta .stats b, body.theme-gta .rec-metrics b { font-weight: 700; letter-spacing: .02em; }
-body.theme-gta .stats span, body.theme-gta .rec-metrics span, body.theme-gta .legend-title { letter-spacing: .1em; }
-body.theme-gta .start-btn { border-radius: 4px; text-transform: uppercase; letter-spacing: .08em; font-style: italic;
-  background: #2d8f4e; box-shadow: 0 4px 18px rgba(0,0,0,.6), inset 0 -3px 0 rgba(0,0,0,.25); }
-body.theme-gta .finish-btn { border-radius: 4px; text-transform: uppercase; letter-spacing: .08em; font-style: italic; background: #c23b3b; }
-body.theme-gta .rec-head { text-transform: uppercase; letter-spacing: .1em; font-size: 13px; }
-body.theme-gta .sheet { background: #0b0d0f; }
-body.theme-gta .ride { background: #15181b; border-radius: 4px; }
-body.theme-gta .ride.sel { border-color: #a35cff; }
-body.theme-gta .ride-actions button, body.theme-gta .sheet-foot button, body.theme-gta .file-btn { background: #23272b; border-radius: 3px; }
-body.theme-gta .leaflet-popup-content-wrapper, body.theme-gta .leaflet-popup-tip { background: #0b0d0f; color: #eceff1; border-radius: 4px; }
-body.theme-gta .leaflet-control-attribution { background: rgba(0,0,0,.55); color: #8a9096; }
-body.theme-gta .leaflet-control-attribution a { color: #b8bec4; }
-
 .legend-bike { display: none; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; }
 .legend-bike i { width: 22px; height: 4px; border-radius: 2px;
   background: repeating-linear-gradient(90deg, #2ef2d0 0 6px, transparent 6px 10px); box-shadow: 0 0 0 1px #0b3b35; }
@@ -132,7 +100,6 @@ body.theme-gta:not(.gta-raster) .legend-bike { display: flex; }
 .autostop svg { flex: none; transform: rotate(-90deg); }
 .autostop .ring-bg { fill: none; stroke: rgba(255,255,255,.15); stroke-width: 3.5; }
 .autostop .ring { fill: none; stroke: #fbbf24; stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 0; transition: stroke-dashoffset 1s linear; }
-body.theme-gta .autostop { border-radius: 4px; }
 body.waiting .rec-metrics, body.waiting .rec-dot { display: none; }
 body.waiting .rec-head::before { content: "⏸"; }
 
@@ -189,7 +156,7 @@ body.waiting .rec-head::before { content: "⏸"; }
 .act .empty { color: #8e8e93; }
 
 /* ---------- distance meter ---------- */
-body.measuring .topbar, body.measuring .fab-col, body.measuring .legend, body.measuring .bottom,
+body.measuring .today-chip, body.measuring .fab-col, body.measuring .legend, body.measuring .bottom,
 body.measuring .toast, body.measuring .leaflet-popup { display: none !important; }
 body.measuring #map { cursor: crosshair; }
 .measure-hud { position: fixed; z-index: 1000; top: calc(12px + var(--safe-t)); left: 12px; right: 12px;
@@ -233,7 +200,6 @@ body.measuring #map { cursor: crosshair; }
 .weather-icon { display: grid; color: #cfe6ff; }
 .weather-banner > span:nth-child(2) { white-space: nowrap; }
 .weather-banner button { background: none; border: 0; color: #9fc4ff; font-size: 14px; padding: 2px 4px; }
-body.theme-gta .weather-banner { border-radius: 4px; }
 body.measuring .rain, body.measuring .weather-banner { display: none !important; }
 
 /* ---------- weather + air quality strip ---------- */
@@ -248,6 +214,105 @@ body.measuring .rain, body.measuring .weather-banner { display: none !important;
 .cond.loading { opacity: .6; }
 .cond.loading .cond-val span { animation: condpulse 1s ease-in-out infinite; }
 @keyframes condpulse { 50% { opacity: .3; } }
-body.theme-gta .cond { border-radius: 4px; backdrop-filter: none; box-shadow: 0 2px 12px rgba(0,0,0,.6); }
 body.measuring .cond { display: none !important; }
 .toast { white-space: pre-line; }
+
+/* =====================================================================
+   Apple Fitness / Workout skin — frosted glass, rounded, bold numbers
+   ===================================================================== */
+:root {
+  --ring-red: #fa114f; --ring-green: #a6ff00; --ring-cyan: #00e0ff;
+  --glass: rgba(22, 22, 24, .72); --glass-border: rgba(255, 255, 255, .09);
+  --muted: #98989f; --text: #f5f5f7;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+  --font-num: ui-rounded, "SF Pro Rounded", -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+html, body, body.theme-gta { font-family: var(--font); background: #000; letter-spacing: -.01em; }
+.glass { background: var(--glass); border: .5px solid var(--glass-border);
+  -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 .5px 0 rgba(255,255,255,.06); }
+
+/* today chip (opens Activity) */
+.today-chip { position: fixed; z-index: 1000; top: calc(12px + var(--safe-t)); left: 12px; display: flex; align-items: center; gap: 12px;
+  padding: 8px 14px 8px 8px; border-radius: 26px; color: var(--text); text-align: left; max-width: calc(100vw - 92px); }
+.today-chip:active { transform: scale(.98); }
+.today-rings { display: grid; filter: drop-shadow(0 0 6px rgba(250,17,79,.25)); }
+.today-text { display: flex; flex-direction: column; line-height: 1.05; min-width: 0; }
+.today-text small { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.today-text b { font-family: var(--font-num); font-size: 26px; font-weight: 800; color: var(--ring-red); font-variant-numeric: tabular-nums; }
+.today-text b i { font-style: normal; font-size: 14px; font-weight: 700; margin-left: 2px; }
+.today-text em { font-style: normal; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.today-chip .chev { color: #636366; flex: none; }
+
+/* weather strip under the chip */
+.cond { top: calc(86px + var(--safe-t)); left: 12px; border-radius: 20px; padding: 9px 14px 7px; gap: 16px; }
+.cond-val b { font-family: var(--font-num); font-size: 18px; }
+.weather-banner { top: calc(150px + var(--safe-t)); left: 12px; border-radius: 18px; background: rgba(10, 60, 120, .62); border-color: rgba(100,170,255,.3); }
+.weather-banner.soon { background: var(--glass); }
+
+/* right column: one frosted capsule of round buttons */
+.fab-col { top: calc(12px + var(--safe-t)); right: 12px; gap: 0; padding: 4px; border-radius: 26px; }
+.fab { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: #f2f2f7; display: grid; place-items: center; }
+.fab + .fab { margin-top: 2px; }
+.fab:active { background: rgba(255,255,255,.12); }
+.fab.active { background: rgba(10,132,255,.9); color: #fff; }
+#btn-locate { color: #0a84ff; }
+
+/* legend */
+.legend { left: 12px; bottom: calc(104px + var(--safe-b)); border-radius: 18px; padding: 9px 12px; }
+.legend-title { font-size: 10.5px; font-weight: 600; letter-spacing: .02em; text-transform: none; color: var(--muted); }
+.legend-row i { height: 6px; border-radius: 3px; }
+
+/* start button */
+.bottom { bottom: calc(22px + var(--safe-b)); }
+.start-btn, body.theme-gta .start-btn { display: flex; align-items: center; gap: 12px; padding: 10px 28px 10px 10px; border-radius: 999px;
+  background: linear-gradient(135deg, #b8ff3c 0%, #34c759 100%); color: #04140a; font-size: 19px; font-weight: 800; letter-spacing: -.01em;
+  font-style: normal; text-transform: none; box-shadow: 0 10px 30px rgba(52,199,89,.45), inset 0 1px 0 rgba(255,255,255,.5); }
+.start-ico { width: 44px; height: 44px; border-radius: 50%; background: #04140a; color: #b8ff3c; display: grid; place-items: center; }
+.start-ico svg { margin-left: 3px; }
+
+/* live workout panel */
+.rec-panel { width: min(440px, 100%); border-radius: 28px; padding: 14px 18px 12px; }
+.rec-head { font-size: 13px; font-weight: 700; color: #ff453a; text-transform: none; letter-spacing: 0; }
+.rec-dot { width: 9px; height: 9px; background: #ff453a; box-shadow: 0 0 10px #ff453a; }
+body.waiting .rec-head { color: var(--muted); }
+.gps { color: var(--muted); font-weight: 500; }
+.rec-body { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.rec-timer { font-family: var(--font-num); font-size: 50px; font-weight: 700; color: #ffd60a; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.rec-metrics, body.theme-gta .rec-metrics { display: flex; justify-content: flex-start; gap: 22px; margin: 6px 0 0; }
+.rec-metrics div { flex-direction: row; align-items: baseline; gap: 3px; }
+.rec-metrics b, body.theme-gta .rec-metrics b { font-family: var(--font-num); font-size: 30px; font-weight: 700; letter-spacing: -.01em; }
+.rec-metrics span { font-size: 15px; font-weight: 700; text-transform: uppercase; color: inherit; opacity: .9; }
+.m-dist { color: var(--ring-cyan); }
+.m-speed { color: var(--ring-green); }
+.rec-end { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #ff6961; }
+.end-btn { width: 66px; height: 66px; border-radius: 50%; border: 0; background: rgba(255,69,58,.22); color: #ff453a; display: grid; place-items: center; }
+.end-btn:active { transform: scale(.95); background: rgba(255,69,58,.35); }
+body.waiting .rec-live { display: none; }
+body.waiting .rec-body { justify-content: flex-end; }
+body.waiting .rec-head::before { content: ""; }
+.hint { color: #636366; margin-top: 10px; }
+.autostop { border-radius: 16px; background: rgba(255,214,10,.12); }
+
+/* toast */
+.toast { border-radius: 18px; font-size: 14px; font-weight: 500; padding: 11px 16px; color: var(--text); }
+
+/* popups on the map */
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: rgba(28,28,30,.92); color: #f5f5f7; border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.4); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.leaflet-container a.leaflet-popup-close-button { color: #8e8e93; }
+.leaflet-control-attribution { background: rgba(0,0,0,.45) !important; color: #8e8e93; border-radius: 8px 0 0 0; }
+.leaflet-control-attribution a { color: #aeaeb2; }
+
+/* distance meter */
+.measure-total, .measure-tools { border-radius: 24px; }
+.measure-total { padding: 12px 18px; }
+.measure-total b { font-family: var(--font-num); font-size: 34px; }
+.measure-tools { padding: 4px; gap: 2px; }
+.measure-tools button { background: transparent; box-shadow: none; border-radius: 50%; }
+.measure-tools button.on { background: #ffe600; }
+.measure-label span { border-radius: 10px; background: rgba(22,22,24,.88); border-color: rgba(255,255,255,.14); }
+
+/* activity sheet slides in */
+.sheet.act { animation: sheetin .28s cubic-bezier(.2,.8,.2,1); }
+@keyframes sheetin { from { transform: translateX(30px); opacity: 0; } }

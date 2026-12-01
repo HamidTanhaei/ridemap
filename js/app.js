@@ -177,9 +177,13 @@ function renderStats() {
   let total = 0, unique = 0;
   for (const r of rides) total += r.distance || 0;
   for (const k of ridden) unique += segments.get(k)?.len || 0;
-  $('st-rides').textContent = rides.length;
   $('st-km').textContent = fmtKm(total);
   $('st-unique').textContent = fmtKm(unique);
+  // today's rings on the map chip
+  const goals = loadGoals();
+  const today = dailyStats(rides, segments).get(dayKey(Date.now()));
+  $('today-km').textContent = (today?.km || 0).toFixed(1);
+  $('today-rings').innerHTML = ringsSVG(ringValues(today, goals), 46);
 }
 
 // Tap a highlighted street → how many times it was ridden.
@@ -303,7 +307,7 @@ function setMode(mode) {
   $('btn-start').classList.toggle('hidden', mode !== 'idle');
   $('rec-panel').classList.toggle('hidden', mode === 'idle');
   $('rec-title').textContent = mode === 'waiting' ? 'Paused — ride on to start a new ride' : 'Recording';
-  $('btn-finish').textContent = mode === 'waiting' ? '■ Stop tracking' : '■ Finish';
+  $('finish-label').textContent = mode === 'waiting' ? 'Stop' : 'End';
   liveLayer.clearLayers();
   liveLine = null;
   if (mode === 'recording') {

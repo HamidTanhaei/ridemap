@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-  <meta name="theme-color" content="#0b0d0f" />
+  <meta name="theme-color" content="#000000" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>RideMap — your cycling map</title>
@@ -18,54 +18,61 @@
   <div id="map"></div>
   <canvas id="rain" class="rain hidden"></canvas>
 
-  <header class="topbar">
-    <div class="brand"><img class="logo" src="icon.svg" alt="" /> RideMap</div>
-    <div class="stats" id="stats">
-      <div><b id="st-rides">0</b><span>rides</span></div>
-      <div><b id="st-km">0</b><span>km ridden</span></div>
-      <div><b id="st-unique">0</b><span>km of streets</span></div>
-    </div>
-    <button class="icon-btn" id="btn-rides" aria-label="Rides">☰</button>
-  </header>
+  <button class="today-chip glass" id="btn-rides" aria-label="Open Activity">
+    <span class="today-rings" id="today-rings"></span>
+    <span class="today-text">
+      <small>Today</small>
+      <b><span id="today-km">0.0</span><i>km</i></b>
+      <em><span id="st-km">0</span> km all-time · <span id="st-unique">0</span> km of streets</em>
+    </span>
+    <svg class="chev" viewBox="0 0 24 24" width="16" height="16"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
 
-  <button class="cond hidden" id="cond" aria-label="Weather and air quality — tap to update">
+  <button class="cond glass hidden" id="cond" aria-label="Weather and air quality — tap to update">
     <div class="cond-item"><div class="cond-val"><span id="cond-wx-icon"></span><b id="cond-temp">–°</b></div><small>Weather</small></div>
     <div class="cond-item"><div class="cond-val"><span id="cond-hum-icon"></span><b id="cond-hum">–%</b></div><small>Humidity</small></div>
     <div class="cond-item"><div class="cond-val"><span id="cond-aqi-icon"></span><b id="cond-aqi">–</b></div><small>Air Quality</small></div>
   </button>
 
-  <div class="weather-banner hidden" id="weather-banner">
+  <div class="weather-banner glass hidden" id="weather-banner">
     <span class="weather-icon" id="weather-icon"></span><span id="weather-text"></span>
     <button id="weather-close" aria-label="Hide rain warning">✕</button>
   </div>
 
-  <div class="fab-col">
-    <button class="icon-btn" id="btn-locate" aria-label="Center on me">◎</button>
-    <button class="icon-btn" id="btn-measure" aria-label="Measure distance" title="Measure distance"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2" y="8" width="20" height="8" rx="1.5" transform="rotate(-35 12 12)"/><path d="M8.2 9.5l1.3 1.9M11 7.6l1.3 1.9M13.8 5.6l1.3 1.9M6 12.6l.9 1.3" transform="translate(0 2)"/></svg></button>
-    <button class="icon-btn" id="btn-theme" aria-label="Switch map style" title="Switch map style"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20V2z"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-    <button class="icon-btn" id="btn-traces" aria-label="Toggle GPS traces" title="Show GPS traces"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3 3"><path d="M3 18c3-6 5-9 8-6s5 2 10-7"/></svg></button>
+  <div class="fab-col glass">
+    <button class="fab" id="btn-locate" aria-label="Center on me"><svg viewBox="0 0 24 24" width="21" height="21"><path d="M20.5 3.5 3.8 10.6c-.7.3-.6 1.3.1 1.5l6.6 1.6 1.6 6.6c.2.7 1.2.8 1.5.1z" fill="currentColor"/></svg></button>
+    <button class="fab" id="btn-measure" aria-label="Measure distance"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 16.5 16.5 3.5l4 4-13 13z"/><path d="M7.5 12.5l1.8 1.8M10 10l1.3 1.3M12.5 7.5l1.8 1.8M15 5l1.3 1.3"/></svg></button>
+    <button class="fab" id="btn-theme" aria-label="Switch map style"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/></svg></button>
+    <button class="fab" id="btn-traces" aria-label="Show GPS traces"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="2.5 3.2"><path d="M4 19c3-7 5-10 8-7s5 2 8-7"/></svg></button>
   </div>
 
-  <div class="legend" id="legend">
+  <div class="legend glass" id="legend">
     <div class="legend-title">Street colour = times you rode it</div>
     <div class="legend-row" id="legend-row"></div>
     <div class="legend-bike" id="legend-bike"><i></i>Bike path</div>
   </div>
 
   <footer class="bottom">
-    <button class="start-btn" id="btn-start">▶ Start ride</button>
-    <div class="rec-panel hidden" id="rec-panel">
-      <div class="rec-head"><span class="rec-dot"></span> <span id="rec-title">Recording</span> <span class="gps" id="rec-gps">GPS…</span></div>
+    <button class="start-btn" id="btn-start"><span class="start-ico"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg></span><span>Start Ride</span></button>
+    <div class="rec-panel glass hidden" id="rec-panel">
+      <div class="rec-head"><span class="rec-dot"></span><span id="rec-title">Recording</span><span class="gps" id="rec-gps">GPS…</span></div>
+      <div class="rec-body">
+        <div class="rec-live">
+          <div class="rec-timer" id="rec-time">0:00</div>
+          <div class="rec-metrics" id="rec-metrics">
+            <div class="m-dist"><b id="rec-dist">0.00</b><span>km</span></div>
+            <div class="m-speed"><b id="rec-speed">0.0</b><span>km/h</span></div>
+          </div>
+        </div>
+        <div class="rec-end">
+          <button class="end-btn" id="btn-finish" aria-label="End ride"><svg viewBox="0 0 24 24" width="24" height="24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor"/></svg></button>
+          <span id="finish-label">End</span>
+        </div>
+      </div>
       <div class="autostop hidden" id="autostop">
         <svg viewBox="0 0 36 36" width="34" height="34"><circle cx="18" cy="18" r="15.9" class="ring-bg"/><circle cx="18" cy="18" r="15.9" class="ring" id="autostop-ring" pathLength="100"/></svg>
         <div><b>Stopped</b> — ride ends in <b id="autostop-s">30</b>s<br><span>Start pedalling to keep this ride going</span></div>
       </div>
-      <div class="rec-metrics" id="rec-metrics">
-        <div><b id="rec-time">0:00</b><span>time</span></div>
-        <div><b id="rec-dist">0.00</b><span>km</span></div>
-        <div><b id="rec-speed">0.0</b><span>km/h</span></div>
-      </div>
-      <button class="finish-btn" id="btn-finish">■ Finish</button>
       <div class="hint" id="rec-hint">Keep this screen open while riding — browsers pause GPS in the background.</div>
     </div>
   </footer>
@@ -81,12 +88,12 @@
   </aside>
 
   <div class="measure-hud hidden" id="measure-hud">
-    <div class="measure-total"><span id="measure-title">Total distance</span><b id="measure-total">0 m</b>
+    <div class="measure-total glass"><span id="measure-title">Total distance</span><b id="measure-total">0 m</b>
       <div class="measure-climb hidden" id="measure-climb"></div>
       <div id="measure-profile"></div>
       <div class="measure-scale hidden" id="measure-scale"><i></i><span>↓ down</span><span>up ↑</span></div>
       <small id="measure-hint">Tap the map to add points</small></div>
-    <div class="measure-tools">
+    <div class="measure-tools glass">
       <button id="measure-reverse" aria-label="Show the way back" title="Way back">⇄</button>
       <button id="measure-undo" aria-label="Undo last point">↶</button>
       <button id="measure-clear" aria-label="Clear all points">⌫</button>
@@ -94,7 +101,7 @@
     </div>
   </div>
 
-  <div class="toast hidden" id="toast"></div>
+  <div class="toast glass hidden" id="toast"></div>
 
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="vendor/maplibre/maplibre-gl.js"></script>
