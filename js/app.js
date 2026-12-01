@@ -4,7 +4,7 @@ import { haversine, buildPieces, matchTrack, trackLength } from './geo.js';
 import { MotionDetector, STOP_GRACE_MS } from './motion.js';
 import { roadsForTrack, prefetchAround } from './roads.js';
 import { gtaStyle } from './gta-style.js';
-import { createMeasure, fmtDist } from './measure.js';
+import { createMeasure, fmtDist, profileSVG } from './measure.js';
 import { dailyStats, ringsSVG, ringValues, thumbSVG, maxSpeedKmh, loadGoals, saveGoals, dayKey, keyToDate, RING_COLORS } from './activity.js';
 
 // Map themes. "gta" = dark vector map styled after the GTA V pause map.
@@ -700,8 +700,13 @@ $('btn-start').onclick = startRide;
 // ---------- distance meter ----------
 // Everything else is hidden; only the measured lines, leg lengths and the total remain.
 const measure = createMeasure(map, {
-  onChange: ({ total, count }) => {
+  onChange: ({ total, count, up, down, profile, loading }) => {
     $('measure-total').textContent = fmtDist(total);
+    $('measure-climb').classList.toggle('hidden', count < 2);
+    $('measure-climb').innerHTML = loading ? '<span class="muted">Loading heights…</span>'
+      : `<span class="up">↑ ${Math.round(up)} m</span><span class="down">↓ ${Math.round(down)} m</span>`;
+    $('measure-profile').innerHTML = profileSVG(profile);
+    $('measure-scale').classList.toggle('hidden', !profile);
     $('measure-hint').textContent = count === 0 ? 'Tap the map to add points'
       : count === 1 ? 'Tap again to measure a line' : `${count} points · drag to adjust, tap a point to remove`;
   },
