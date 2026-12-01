@@ -10,6 +10,7 @@ export function createMeasure(map, { onChange } = {}) {
   const layer = L.layerGroup();
   let pts = [];       // L.Marker vertices
   let active = false;
+  let reversed = false; // show the way back: last point → first point
   let version = 0, timer = null;
   const cache = new Map(); // "lat,lon|lat,lon" -> profile
 
@@ -18,14 +19,36 @@ export function createMeasure(map, { onChange } = {}) {
 
   function legs() {
     const out = [];
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1].getLatLng(), b = pts[i].getLatLng();
+    const order = reversed ? [...pts].reverse() : pts;
+    for (let i = 1; i < order.length; i++) {
+      const a = order[i - 1].getLatLng(), b = order[i].getLatLng();
       out.push({ a, b, d: haversine([a.lat, a.lng], [b.lat, b.lng]) });
     }
     return out;
   }
 
-  // Smooth yellow→orange flow: steepness per point (smoothed), then many short pieces whose
+  // A leg's profile in the direction of travel; the way back reuses the forward data flipped.
+  function getProfile(a, b) {
+    const p = cache.get(legKey(a, b));
+    if (p) return p;
+    const r = cache.get(legKey(b, a));
+    if (!r) return null;
+    const L0 = r.dist[r.dist.length - 1];
+    // way back: climbs become descents and vice versa (exactly, so the numbers mirror)
+    const flipped = { pts: [...r.pts].reverse(), ele: [...r.ele].reverse(), dist: [...r.dist].reverse().map((d) => L0 - d), up: r.down, down: r.up };
+    cache.set(legKey(a, b), flipped);
+    return flipped;
+  }
+
+  // small chevron showing which way the leg is travelled
+  function chevron(a, b) {
+    const at = L.latLng(a.lat + (b.lat - a.lat) * 0.25, a.lng + (b.lng - a.lng) * 0.25);
+    const pa = map.latLngToLayerPoint(a), pb = map.latLngToLayerPoint(b);
+    const deg = (Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180) / Math.PI;
+    L.marker(at, { interactive: false, icon: L.divIcon({ className: 'measure-chevron', html: `<span style="transform:translate(-50%,-50%) rotate(${deg}deg)">➤</span>`, iconSize: null }) }).addTo(layer);
+  }
+
+  // Smooth up(yellow)/down(green) flow: steepness per point (smoothed), then many short pieces whose
   // colours blend from point to point, drawn with round caps so the joins disappear.
   function drawGradientLine(prof) {
     const n = prof.pts.length;
@@ -63,15 +86,11 @@ export function createMeasure(map, { onChange } = {}) {
     let total = 0, up = 0, down = 0, ready = ls.length > 0;
     const all = [];
     for (const { a, b, d } of ls) {
-      const prof = cache.get(legKey(a, b));
+      const prof = getProfile(a, b);
       const mid = L.latLng((a.lat + b.lat) / 2, (a.lng + b.lng) / 2);
       L.polyline([a, b], { color: '#0b0d0f', weight: 8, opacity: 0.6, interactive: false }).addTo(layer);
       if (prof) {
-        // climb/descent with a 3 m hysteresis so terrain-data noise doesn't add up
-        let lu = 0, ld = 0, ref = prof.ele[0];
-        for (const e of prof.ele) {
-          if (e - ref >= 3) { lu += e - ref; ref = e; } else if (ref - e >= 3) { ld += ref - e; ref = e; }
-        }
+        const lu = prof.up, ld = prof.down;
         drawGradientLine(prof);
         up += lu; down += ld;
         all.push(...prof.ele.map((e, i) => ({ x: total + prof.dist[i], e })));
@@ -81,10 +100,11 @@ export function createMeasure(map, { onChange } = {}) {
         L.polyline([a, b], { color: '#ffffff', weight: 3, dashArray: '8 6', interactive: false }).addTo(layer);
         label(mid, fmtDist(d));
       }
+      chevron(a, b);
       total += d;
     }
     pts.forEach((m, i) => m.setIcon(vertexIcon(i)));
-    onChange?.({ total, count: pts.length, up, down, profile: ready ? all : null, loading: !ready && ls.length > 0 });
+    onChange?.({ total, count: pts.length, up, down, profile: ready ? all : null, loading: !ready && ls.length > 0, reversed });
     if (withElevation && !ready) loadElevation();
   }
 
@@ -94,10 +114,17 @@ export function createMeasure(map, { onChange } = {}) {
     timer = setTimeout(async () => {
       for (const { a, b, d } of legs()) {
         const k = legKey(a, b);
-        if (cache.has(k)) continue;
+        if (getProfile(a, b)) continue;
         const p = await profile([a.lat, a.lng], [b.lat, b.lng], d);
         if (v !== version) return; // points changed meanwhile
-        if (p) cache.set(k, p);
+        if (p) {
+          // climb/descent with a 3 m hysteresis so terrain-data noise doesn't add up
+          let up = 0, down = 0, ref = p.ele[0];
+          for (const e of p.ele) {
+            if (e - ref >= 3) { up += e - ref; ref = e; } else if (ref - e >= 3) { down += ref - e; ref = e; }
+          }
+          cache.set(k, { ...p, up, down });
+        }
       }
       redraw(false);
     }, 250);
@@ -130,9 +157,15 @@ export function createMeasure(map, { onChange } = {}) {
     },
     stop() {
       active = false;
+      reversed = false;
       map.off('click', onMapClick);
       this.clear();
       map.removeLayer(layer);
+    },
+    reverse() {
+      reversed = !reversed;
+      redraw();
+      return reversed;
     },
     undo() {
       const m = pts.pop();
@@ -157,7 +190,7 @@ export function profileSVG(prof, w = 190, h = 46) {
   // one smooth stroke with a horizontal gradient: a colour stop at every sample
   let stops = '';
   for (let i = 0; i < prof.length; i++) {
-    const a = prof[Math.max(0, i - 2)], b = prof[Math.min(prof.length - 1, i + 2)];
+    const a = prof[Math.max(0, i - 4)], b = prof[Math.min(prof.length - 1, i + 4)];
     const g = b.x - a.x ? (b.e - a.e) / (b.x - a.x) : 0;
     stops += `<stop offset="${((prof[i].x / maxX) * 100).toFixed(1)}%" stop-color="${gradeColor(g)}"/>`;
   }

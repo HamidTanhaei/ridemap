@@ -700,8 +700,10 @@ $('btn-start').onclick = startRide;
 // ---------- distance meter ----------
 // Everything else is hidden; only the measured lines, leg lengths and the total remain.
 const measure = createMeasure(map, {
-  onChange: ({ total, count, up, down, profile, loading }) => {
+  onChange: ({ total, count, up, down, profile, loading, reversed }) => {
     $('measure-total').textContent = fmtDist(total);
+    $('measure-title').textContent = reversed && count > 1 ? `Way back · ${count} → 1` : 'Total distance';
+    $('measure-reverse').classList.toggle('on', !!reversed);
     $('measure-climb').classList.toggle('hidden', count < 2);
     $('measure-climb').innerHTML = loading ? '<span class="muted">Loading heights…</span>'
       : `<span class="up">↑ ${Math.round(up)} m</span><span class="down">↓ ${Math.round(down)} m</span>`;
@@ -721,6 +723,7 @@ $('btn-measure').onclick = () => {
   measure.start();
 };
 $('measure-undo').onclick = () => measure.undo();
+$('measure-reverse').onclick = () => measure.reverse();
 $('measure-clear').onclick = () => measure.clear();
 $('measure-exit').onclick = () => {
   measure.stop();

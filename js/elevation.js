@@ -60,12 +60,12 @@ export async function profile(a, b, lengthM, step = 15) {
   return { pts, ele, dist: Array.from({ length: n }, (_, i) => (lengthM * i) / (n - 1)) };
 }
 
-// Direction-aware colour along the line: going up = yellow, going down = green (#33FF00),
-// flat = the blend in between. Full colour at ±6 % grade.
-export const UP_COLOR = '#ffe600', DOWN_COLOR = '#33ff00';
-const UP = [255, 230, 0], DOWN = [51, 255, 0];
+// Direction-aware colour along the line: going up = yellow, going down = green (#24B400),
+// flat = the blend in between. Full colour at ±3 % grade (already noticeable on a bike).
+export const UP_COLOR = '#ffe600', DOWN_COLOR = '#24b400';
+const UP = [255, 230, 0], DOWN = [36, 180, 0];
 export function gradeColor(grade) {
-  const t = Math.max(0, Math.min(1, (grade + 0.06) / 0.12)); // 0 = steep down, 1 = steep up
+  const t = Math.max(0, Math.min(1, (grade + 0.03) / 0.06)); // 0 = steep down, 1 = steep up
   const c = DOWN.map((v, i) => Math.round(v + (UP[i] - v) * t));
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }

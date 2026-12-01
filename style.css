@@ -213,9 +213,12 @@ body.measuring #map { cursor: crosshair; }
 .measure-label em { display: block; font-style: normal; font-weight: 600; font-size: 10.5px; color: #c9cfd4; text-align: center; }
 .measure-label em b { font-weight: 700; }
 .measure-climb { display: flex; gap: 12px; font-size: 14px; font-weight: 700; margin: 2px 0 4px; font-variant-numeric: tabular-nums; }
-.measure-climb .up { color: #ffe600; } .measure-climb .down { color: #33ff00; } .measure-climb .muted { color: #9aa1a8; font-weight: 500; font-size: 12px; }
+.measure-climb .up { color: #ffe600; } .measure-climb .down { color: #24b400; } .measure-climb .muted { color: #9aa1a8; font-weight: 500; font-size: 12px; }
 .measure-profile { display: block; margin: 2px 0; }
 .measure-profile text { fill: #9aa1a8; font-size: 9px; font-family: inherit; }
 .measure-scale { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #9aa1a8; margin-bottom: 2px; }
-.measure-scale i { order: 1; width: 70px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #33ff00, #ffe600); }
+.measure-scale i { order: 1; width: 70px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #24b400, #ffe600); }
 .measure-scale span:first-of-type { order: 0; } .measure-scale span:last-of-type { order: 2; }
+.measure-chevron { background: none; border: 0; }
+.measure-chevron span { display: inline-block; color: #fff; font-size: 13px; line-height: 1; text-shadow: 0 0 3px #000, 0 0 2px #000; }
+.measure-tools button.on { background: #ffe600; color: #0b0d0f; }
