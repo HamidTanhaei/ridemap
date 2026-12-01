@@ -187,3 +187,26 @@ body.waiting .rec-head::before { content: "⏸"; }
 .act-foot button, body.theme-gta .act-foot button { background: #1c1c1e; color: #fff; border: 0; border-radius: 10px; padding: 9px 12px; font-size: 13px; }
 .act-foot .danger { color: #ff453a; }
 .act .empty { color: #8e8e93; }
+
+/* ---------- distance meter ---------- */
+body.measuring .topbar, body.measuring .fab-col, body.measuring .legend, body.measuring .bottom,
+body.measuring .toast, body.measuring .leaflet-popup { display: none !important; }
+body.measuring #map { cursor: crosshair; }
+.measure-hud { position: fixed; z-index: 1000; top: calc(12px + var(--safe-t)); left: 12px; right: 12px;
+  display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+.measure-hud > * { pointer-events: auto; }
+.measure-total { background: rgba(8,9,11,.9); border-radius: 14px; padding: 10px 16px; display: flex; flex-direction: column;
+  box-shadow: 0 4px 18px rgba(0,0,0,.5); min-width: 150px; }
+.measure-total span { font-size: 11px; color: #9aa1a8; text-transform: uppercase; letter-spacing: .08em; }
+.measure-total b { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.measure-total small { font-size: 11px; color: #9aa1a8; }
+.measure-tools { display: flex; flex-direction: column; gap: 8px; }
+.measure-tools button { width: 44px; height: 44px; border-radius: 12px; border: 0; background: rgba(8,9,11,.9); color: #fff;
+  font-size: 20px; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+.measure-vertex { display: grid; place-items: center; }
+.measure-vertex span { width: 22px; height: 22px; border-radius: 50%; background: #ffffff; color: #0b0d0f; border: 2px solid #0b0d0f;
+  display: grid; place-items: center; font-size: 11px; font-weight: 800; box-shadow: 0 2px 6px rgba(0,0,0,.5); box-sizing: border-box; }
+.measure-label { background: none; border: 0; }
+.measure-label span { display: inline-block; transform: translate(-50%, -50%); white-space: nowrap; background: #0b0d0f; color: #fff;
+  font-size: 12px; font-weight: 700; padding: 3px 7px; border-radius: 8px; border: 1px solid rgba(255,255,255,.35);
+  font-variant-numeric: tabular-nums; box-shadow: 0 2px 6px rgba(0,0,0,.5); }

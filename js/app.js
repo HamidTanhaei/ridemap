@@ -4,6 +4,7 @@ import { haversine, buildPieces, matchTrack, trackLength } from './geo.js';
 import { MotionDetector, STOP_GRACE_MS } from './motion.js';
 import { roadsForTrack, prefetchAround } from './roads.js';
 import { gtaStyle } from './gta-style.js';
+import { createMeasure, fmtDist } from './measure.js';
 import { dailyStats, ringsSVG, ringValues, thumbSVG, maxSpeedKmh, loadGoals, saveGoals, dayKey, keyToDate, RING_COLORS } from './activity.js';
 
 // Map themes. "gta" = dark vector map styled after the GTA V pause map.
@@ -181,6 +182,7 @@ function renderStats() {
 
 // Tap a highlighted street → how many times it was ridden.
 map.on('click', (e) => {
+  if (measure.active) return;
   const p = map.latLngToContainerPoint(e.latlng);
   let best = null, bestD = 16;
   for (const [k, c] of counts) {
@@ -694,11 +696,38 @@ function download(name, text, type) {
 
 // ---------- buttons ----------
 $('btn-start').onclick = startRide;
+
+// ---------- distance meter ----------
+// Everything else is hidden; only the measured lines, leg lengths and the total remain.
+const measure = createMeasure(map, {
+  onChange: ({ total, count }) => {
+    $('measure-total').textContent = fmtDist(total);
+    $('measure-hint').textContent = count === 0 ? 'Tap the map to add points'
+      : count === 1 ? 'Tap again to measure a line' : `${count} points · drag to adjust, tap a point to remove`;
+  },
+});
+let followBeforeMeasure = true;
+$('btn-measure').onclick = () => {
+  followBeforeMeasure = follow;
+  follow = false;
+  map.closePopup();
+  document.body.classList.add('measuring');
+  $('measure-hud').classList.remove('hidden');
+  measure.start();
+};
+$('measure-undo').onclick = () => measure.undo();
+$('measure-clear').onclick = () => measure.clear();
+$('measure-exit').onclick = () => {
+  measure.stop();
+  document.body.classList.remove('measuring');
+  $('measure-hud').classList.add('hidden');
+  follow = followBeforeMeasure;
+};
 $('btn-theme').onclick = () => applyTheme(theme === 'gta' ? 'light' : 'gta');
 $('btn-finish').onclick = finishRide;
 $('btn-rides').onclick = () => { sheetView = 'home'; goalsOpen = false; renderRideList(); $('sheet').classList.toggle('hidden'); };
 // tapping the map clears a ride highlight
-map.on('click', () => { if (selectedRides.length) { selectedRides = []; renderTraces(); } });
+map.on('click', () => { if (!measure.active && selectedRides.length) { selectedRides = []; renderTraces(); } });
 $('btn-close-sheet').onclick = () => { $('sheet').classList.add('hidden'); if (goalsOpen) { goalsOpen = false; } };
 $('btn-traces').onclick = () => {
   showTraces = !showTraces;
