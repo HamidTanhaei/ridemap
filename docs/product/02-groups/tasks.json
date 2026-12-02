@@ -1,0 +1,92 @@
+[
+  {
+    "id": "S0",
+    "title": "Decisions + FCM spike",
+    "status": "todo",
+    "detail": "Get answers to plan §10 (API domain, host, login method, Firebase project). Send a test FCM push to a phone in Iran and record whether it arrives with and without VPN.",
+    "definitionOfDone": "Decisions written into plan.md §10; spike result noted in §11 R1.",
+    "children": [
+      { "id": "S0.1", "title": "Choose API domain + host", "status": "todo" },
+      { "id": "S0.2", "title": "Choose login method (device + recovery code vs phone OTP)", "status": "todo" },
+      { "id": "S0.3", "title": "Firebase project + FCM delivery test from Iran", "status": "todo" }
+    ]
+  },
+  {
+    "id": "S1",
+    "title": "Server skeleton: Node + Postgres, auth, deploy",
+    "status": "todo",
+    "detail": "server/ with Fastify + TypeScript + zod, Kysely migrations for the §6 schema, pg-boss, JWT access/refresh tokens, device-key registration, recovery code. Dockerfile + compose (api + postgres 17), HTTPS on the chosen subdomain, nightly pg_dump. GitHub Actions: test + build image for server/** changes.",
+    "definitionOfDone": "Vitest suite (auth, migrations) green in CI; GET /v1/health returns 200 over HTTPS from the host; a backup file appears after the nightly job.",
+    "children": [
+      { "id": "S1.1", "title": "Project scaffold, config, logging, error format", "status": "todo" },
+      { "id": "S1.2", "title": "Migrations: users, groups, group_members, rides, user_trophies, events, challenges, challenge_entries, inbox", "status": "todo" },
+      { "id": "S1.3", "title": "Auth: register / refresh / recover; device key + recovery code hashing", "status": "todo" },
+      { "id": "S1.4", "title": "Docker + compose + HTTPS + backups on the host", "status": "todo" },
+      { "id": "S1.5", "title": "CI workflow for server/ (tests + image)", "status": "todo" }
+    ]
+  },
+  {
+    "id": "S2",
+    "title": "Groups",
+    "status": "todo",
+    "detail": "API: create (caller = leader), join by code, list, get, rename, reset invite, transfer leader, kick, leave (leadership hand-over rule), limits 50 members / 10 groups. App: account onboarding (name, avatar, recovery code), Activity → Groups section, group page with members + invite share, join sheet, ridemap://join/<code> + https deep link.",
+    "definitionOfDone": "API tests cover roles and limits; two browser sessions can create and join the same group from the app UI; invite link opens the join sheet in the APK.",
+    "children": [
+      { "id": "S2.1", "title": "Groups API + tests", "status": "todo" },
+      { "id": "S2.2", "title": "App: account onboarding + api client with token refresh", "status": "todo" },
+      { "id": "S2.3", "title": "App: Groups list, group page, create/join sheets", "status": "todo" },
+      { "id": "S2.4", "title": "Deep links (Android intent filter + https)", "status": "todo" }
+    ]
+  },
+  {
+    "id": "S3",
+    "title": "Ride sync + badge alerts",
+    "status": "todo",
+    "detail": "App outbox (IndexedDB) for ride summaries + newly earned trophies; flush on ride end, app open, online. Server: idempotent batch endpoints, sanity flags, badge events per group (only trophies earned after joining), one combined notification per rider per ride, inbox rows, FCM fan-out job. App: feed tab with badge art, inbox fetch + local notification fallback, push registration.",
+    "definitionOfDone": "Phone A earns a badge on a ride → phone B (same group) gets a notification (FCM or inbox fallback) and sees the badge card in the feed; re-sending the same batch creates no duplicates.",
+    "children": [
+      { "id": "S3.1", "title": "Outbox + sync in the app", "status": "todo" },
+      { "id": "S3.2", "title": "rides:batch + trophies:batch endpoints, fair-play flags", "status": "todo" },
+      { "id": "S3.3", "title": "Events/feed + inbox + push fan-out job", "status": "todo" },
+      { "id": "S3.4", "title": "App: feed tab, push registration, inbox → local notification", "status": "todo" }
+    ]
+  },
+  {
+    "id": "S4",
+    "title": "Group leaderboard",
+    "status": "todo",
+    "detail": "GET leaderboard for week (Sat–Fri, Asia/Tehran) / month / all, metrics km, rides, ride days, climb, new km; flagged rides excluded. App: leaderboard tab with period + metric chips, me highlighted.",
+    "definitionOfDone": "SQL aggregate tests with fixtures across week boundaries in Asia/Tehran; UI renders a 50-member board smoothly.",
+    "children": [
+      { "id": "S4.1", "title": "Leaderboard query + tests", "status": "todo" },
+      { "id": "S4.2", "title": "App leaderboard tab", "status": "todo" }
+    ]
+  },
+  {
+    "id": "S5",
+    "title": "Challenges",
+    "status": "todo",
+    "detail": "Leader creates distance_by_date / rides_by_date challenges (climb_by_date, single_ride in v2). Members join; only rides starting after join and inside the window count. Recompute entry progress from the full ride list on each upload; set finished_at, riding time, avg speed. Jobs: 24 h reminder, 50 % and finish notifications, close at deadline → ranks + results event. App: challenges tab, create sheet, challenge page with live progress bars, results table + podium, celebration line after a ride.",
+    "definitionOfDone": "Unit tests for progress/finish/rank including late and out-of-order uploads; end-to-end: a 20 km challenge with two users shows live progress, closes on time and shows correct per-person finish time, riding time and avg speed.",
+    "children": [
+      { "id": "S5.1", "title": "Challenge API (create, list, join/leave, detail)", "status": "todo" },
+      { "id": "S5.2", "title": "Progress + finish + rank engine with tests", "status": "todo" },
+      { "id": "S5.3", "title": "Jobs: reminders, milestone notifications, close + results", "status": "todo" },
+      { "id": "S5.4", "title": "App: challenges tab, create sheet, challenge page, results + podium", "status": "todo" },
+      { "id": "S5.5", "title": "Ride-end celebration shows challenge progress", "status": "todo" }
+    ]
+  },
+  {
+    "id": "S6",
+    "title": "Hardening + ship",
+    "status": "todo",
+    "detail": "Delete account (anonymise past results), rate limits, load test with 50-member groups, restore drill from backup, docs, release APK.",
+    "definitionOfDone": "Two-phone acceptance test from plan §12 passes on real devices; restore from backup verified; APK released.",
+    "children": [
+      { "id": "S6.1", "title": "Delete account + anonymised results", "status": "todo" },
+      { "id": "S6.2", "title": "Rate limits + load test", "status": "todo" },
+      { "id": "S6.3", "title": "Backup restore drill", "status": "todo" },
+      { "id": "S6.4", "title": "Two-phone acceptance test + release", "status": "todo" }
+    ]
+  }
+]
