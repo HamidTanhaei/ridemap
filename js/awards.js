@@ -34,7 +34,7 @@ export const TROPHIES = [
   T('climb-5610', 'climb', 'gold', 'Damavand', 5610, 'Climb 5,610 m in total — the summit of Damavand'),
   T('climb-8849', 'climb', 'platinum', 'Everest', 8849, 'Climb 8,849 m in total — the height of Everest'),
 
-  T('explore-1', 'explore', 'bronze', 'Curious', 1, 'Ride 1 km of streets you had never ridden'),
+  { ...T('explore-1', 'explore', 'bronze', 'Curious', 1, 'After your first 70 km, ride 1 km of streets you had never ridden'), after: 70 },
   T('explore-10', 'explore', 'silver', 'Pathfinder', 10, 'Ride 10 km of new streets'),
   T('explore-50', 'explore', 'gold', 'Cartographer', 50, 'Ride 50 km of new streets'),
   T('explore-100', 'explore', 'platinum', 'City Explorer', 100, 'Ride 100 km of new streets'),
@@ -61,6 +61,7 @@ export const TROPHIES = [
 
 export const TROPHY_BY_ID = Object.fromEntries(TROPHIES.map((t) => [t.id, t]));
 
+const CURIOUS_AFTER_KM = 70;
 const RAIN_CODES = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99]);
 const prevDay = (k) => { const [y, m, d] = k.split('-').map(Number); return dayKey(new Date(y, m - 1, d - 1).getTime()); };
 
@@ -73,7 +74,7 @@ export function computeAwards(rides, segments, goals, now = Date.now()) {
 
   const seen = new Set();
   const dayKm = new Map();
-  let totalKm = 0, totalClimb = 0, newKm = 0, fridays = new Set(), ringDays = new Set();
+  let totalKm = 0, totalClimb = 0, newKm = 0, curiousKm = 0, fridays = new Set(), ringDays = new Set();
   let streak = 0, best = 0, lastDay = null;
   const records = { longest: null, fastest: null, climb: null, explore: null };
   const days = dailyStats(rides, segments); // per-day ring stats (whole day)
@@ -85,6 +86,7 @@ export function computeAwards(rides, segments, goals, now = Date.now()) {
     const start = new Date(r.start);
     const k = dayKey(r.start);
 
+    const kmBefore = totalKm;
     totalKm += km;
     for (const t of TROPHIES.filter((t) => t.family === 'distance')) if (totalKm >= t.threshold) give(t.id, r);
     for (const t of TROPHIES.filter((t) => t.family === 'longride')) if (km >= t.threshold) give(t.id, r);
@@ -101,7 +103,10 @@ export function computeAwards(rides, segments, goals, now = Date.now()) {
       rideNew += (segments.get(p)?.len || 0) / 1000;
     }
     newKm += rideNew;
-    for (const t of TROPHIES.filter((t) => t.family === 'explore')) if (newKm >= t.threshold) give(t.id, r);
+    // Curious only counts new streets from rides started after the first 70 km
+    if (kmBefore >= CURIOUS_AFTER_KM) curiousKm += rideNew;
+    for (const t of TROPHIES.filter((t) => t.family === 'explore'))
+      if ((t.after ? curiousKm : newKm) >= t.threshold) give(t.id, r);
 
     // streak: a ride day = at least 1 km ridden that day
     dayKm.set(k, (dayKm.get(k) || 0) + km);
@@ -149,7 +154,7 @@ export function computeAwards(rides, segments, goals, now = Date.now()) {
 
   const progress = {
     distance: totalKm, longride: records.longest?.value || 0, climb: totalClimb, explore: newKm,
-    streak: best, rings: ringDays.size, 'friday-4': fridays.size,
+    streak: best, rings: ringDays.size, 'friday-4': fridays.size, 'explore-1': curiousKm,
   };
   return { earned: [...earned.values()].sort((a, b) => a.at - b.at), byId: Object.fromEntries(earned), progress, streak: { current, best }, records };
 }
@@ -158,7 +163,12 @@ export function computeAwards(rides, segments, goals, now = Date.now()) {
 export function trophyProgress(t, result) {
   const value = t.family === 'special' || t.family === 'weather'
     ? (t.id === 'friday-4' ? result.progress['friday-4'] : 0)
-    : result.progress[t.family] || 0;
+    : result.progress[t.id] ?? result.progress[t.family] ?? 0;
+  // still before the unlock distance: progress = km ridden toward it
+  if (t.after && (result.progress.distance || 0) < t.after) {
+    const v = result.progress.distance || 0;
+    return { value: v, target: t.after, frac: Math.min(1, v / t.after), gate: true };
+  }
   return { value, target: t.threshold, frac: Math.min(1, value / t.threshold) };
 }
 

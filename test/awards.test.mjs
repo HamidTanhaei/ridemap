@@ -87,4 +87,19 @@ const pieces = (from, count) => Object.fromEntries(Array.from({ length: count },
   assert.ok(!computeAwards(fridays.slice(0, 3), segments, goals).byId['friday-4']);
 }
 
+// --- Curious only after the first 70 km
+{
+  const early = [ride(at(2026, 10, 1), 40, 100, { pieces: pieces(100, 5) }), ride(at(2026, 10, 2), 35, 90, { pieces: pieces(110, 5) })];
+  let r = computeAwards(early, segments, goals);
+  assert.ok(!r.byId['explore-1'], 'no Curious before 70 km');
+  assert.ok(r.byId['explore-10'], 'other explore trophies unchanged');
+  const p0 = trophyProgress(TROPHY_BY_ID['explore-1'], computeAwards([early[0]], segments, goals));
+  assert.ok(p0.gate && p0.target === 70 && p0.value === 40);
+  const old = ride(at(2026, 10, 3), 3, 10, { pieces: pieces(100, 3) }); // only already-ridden streets
+  assert.ok(!computeAwards([...early, old], segments, goals).byId['explore-1']);
+  const fresh = ride(at(2026, 10, 4), 3, 10, { pieces: pieces(130, 2) });
+  r = computeAwards([...early, old, fresh], segments, goals);
+  assert.equal(r.byId['explore-1']?.rideId, fresh.id, 'Curious on first new streets after 70 km');
+}
+
 console.log('awards tests passed');

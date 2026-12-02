@@ -12,6 +12,7 @@ export const flameSVG = FLAME;
 
 function progressText(t, p) {
   const u = FAMILIES[t.family].unit;
+  if (p.gate) return `Unlocks at ${t.after} km · ${n1(p.value)} / ${t.after} km`;
   if (t.family === 'special' || t.family === 'weather') return t.id === 'friday-4' ? `${p.value} / ${p.target} Fridays` : 'Not yet';
   return `${unitVal(t.family, p.value)} / ${t.threshold.toLocaleString('en-US')} ${u}`;
 }
