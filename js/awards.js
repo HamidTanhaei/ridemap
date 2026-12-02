@@ -48,8 +48,8 @@ export const TROPHIES = [
   T('rings-7', 'rings', 'silver', 'Ring Master', 7, 'Close all three rings on 7 days'),
   T('rings-30', 'rings', 'gold', 'Ring Legend', 30, 'Close all three rings on 30 days'),
 
-  T('early-bird', 'special', 'special', 'Early Bird', 1, 'Start a ride before 7:00'),
-  T('night-owl', 'special', 'special', 'Night Owl', 1, 'Start a ride at 22:00 or later'),
+  T('early-bird', 'special', 'special', 'Early Bird', 1, 'Start a ride between 3:00 and 7:00'),
+  T('night-owl', 'special', 'special', 'Night Owl', 1, 'Start a ride between 22:00 and 3:00'),
   T('friday-4', 'special', 'special', 'Friday Rider', 4, 'Ride on 4 Fridays'),
   T('speedster', 'special', 'special', 'Speedster', 1, 'Ride 5 km or more at 20 km/h average'),
 
@@ -124,8 +124,9 @@ export function computeAwards(rides, segments, goals, now = Date.now()) {
       for (const t of TROPHIES.filter((t) => t.family === 'rings')) if (ringDays.size >= t.threshold) give(t.id, r);
     }
 
-    if (start.getHours() < 7) give('early-bird', r);
-    if (start.getHours() >= 22) give('night-owl', r);
+    const hr = start.getHours();
+    if (hr >= 3 && hr < 7) give('early-bird', r); // 03:00–06:59
+    if (hr >= 22 || hr < 3) give('night-owl', r); // 22:00–02:59
     if (start.getDay() === 5) { fridays.add(k); if (fridays.size >= 4) give('friday-4', r); }
     if (km >= 5 && avg >= 20) give('speedster', r);
 

@@ -102,4 +102,12 @@ const pieces = (from, count) => Object.fromEntries(Array.from({ length: count },
   assert.equal(r.byId['explore-1']?.rideId, fresh.id, 'Curious on first new streets after 70 km');
 }
 
+// --- 1 am is night owl, not early bird; 3 am is early bird
+{
+  let r = computeAwards([ride(at(2026, 9, 1, 1), 3, 15)], segments, goals);
+  assert.ok(!r.byId['early-bird'] && r.byId['night-owl'], '1 am');
+  r = computeAwards([ride(at(2026, 9, 1, 3), 3, 15)], segments, goals);
+  assert.ok(r.byId['early-bird'] && !r.byId['night-owl'], '3 am');
+}
+
 console.log('awards tests passed');
