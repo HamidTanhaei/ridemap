@@ -72,7 +72,13 @@ export function createRainLayer(canvas) {
     };
   }
 
+  let last = 0;
   function frame(ts) {
+    raf = requestAnimationFrame(frame);
+    // 30 fps is plenty for rain and halves the work (the glass controls above re-blur every frame)
+    if (ts - last < 31) return;
+    const step = last ? Math.min(3, (ts - last) / 16.7) : 2;
+    last = ts;
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     const snow = cfg.kind === 'snow', wind = 1.6;
     if (cfg.kind === 'storm' && ts > flashAt) { // occasional lightning
@@ -82,19 +88,18 @@ export function createRainLayer(canvas) {
     ctx.lineCap = 'round';
     for (const d of drops) {
       if (snow) {
-        d.sway += 0.02;
-        d.x += Math.sin(d.sway) * 0.5; d.y += d.v;
+        d.sway += 0.02 * step;
+        d.x += Math.sin(d.sway) * 0.5 * step; d.y += d.v * step;
         ctx.fillStyle = `rgba(255,255,255,${d.a})`;
         ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, 7); ctx.fill();
       } else {
-        d.x += wind * (d.v / 12); d.y += d.v;
+        d.x += wind * (d.v / 12) * step; d.y += d.v * step;
         ctx.strokeStyle = `rgba(180,215,255,${d.a})`;
         ctx.lineWidth = 1.3;
         ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - wind * (d.len / 12), d.y - d.len); ctx.stroke();
       }
       if (d.y > innerHeight + 20) Object.assign(d, spawn(false));
     }
-    raf = requestAnimationFrame(frame);
   }
 
   return {

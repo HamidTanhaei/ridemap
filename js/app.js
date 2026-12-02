@@ -80,8 +80,10 @@ function makeGtaLayer() {
     } catch (e) { console.warn('RTL plugin', e); }
     gtaLayer = L.maplibreGL({
       style: gtaStyle,
-      // keep the GL canvas readable (screenshots/share) and fade tiles in like the raster map
-      preserveDrawingBuffer: true,
+      // performance: phones are 3× DPI — drawing the vector map at 2× looks the same and is ~45% less work;
+      // no preserveDrawingBuffer (nothing reads the map canvas) so the GPU can swap buffers cheaply.
+      pixelRatio: Math.min(2, window.devicePixelRatio || 1),
+      fadeDuration: 150,
       attribution: '&copy; <a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     });
   }
@@ -117,6 +119,12 @@ const liveLayer = L.layerGroup().addTo(map);
 let liveLine = null, meMarker = null, accCircle = null;
 
 map.on('dragstart', () => { follow = false; });
+// cheap glass while the map moves (see body.map-moving in style.css)
+{
+  let settle = null;
+  map.on('movestart zoomstart', () => { clearTimeout(settle); document.body.classList.add('map-moving'); });
+  map.on('moveend zoomend', () => { clearTimeout(settle); settle = setTimeout(() => document.body.classList.remove('map-moving'), 250); });
+}
 // map.getZoom() is undefined until the map has a view; Math.max(undefined, z) = NaN breaks Leaflet.
 const zoomAtLeast = (z) => (map._loaded ? Math.max(map.getZoom() || 0, z) : z);
 

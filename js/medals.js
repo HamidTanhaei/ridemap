@@ -44,12 +44,13 @@ let uid = 0;
 const fmtNum = (v) => v.toLocaleString('en-US');
 
 // Painted badge images (AI-generated, transparent webp) — one per trophy in badges/<id>.webp.
-export const badgeURL = (id) => `badges/${id}.webp`;
+export const badgeURL = (id, small = false) => `badges/${small ? 'sm/' : ''}${id}.webp`;
 
-// medal(trophyId, {locked, size}): the painted badge (locked = grey + dim via CSS)
+// medal(trophyId, {locked, size}): the painted badge (locked = grey + dim via CSS).
+// Lists use 256 px thumbnails (4× less to decode than the 512 px art used for the big view/share card).
 export function medalSVG(id, { locked = false, size = 96 } = {}) {
   const t = TROPHY_BY_ID[id];
-  return `<img class="medal badge${locked ? ' locked' : ''}" src="${badgeURL(id)}" width="${size}" height="${size}" alt="${t.name}" loading="lazy" decoding="async">`;
+  return `<img class="medal badge${locked ? ' locked' : ''}" src="${badgeURL(id, size <= 110)}" width="${size}" height="${size}" alt="${t.name}" loading="lazy" decoding="async">`;
 }
 
 // vector fallback (kept for reference / offline art)

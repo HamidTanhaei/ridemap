@@ -415,12 +415,15 @@ body.waiting .rec-head::before { content: ""; }
 .cel-done { margin-top: 24px; width: 100%; border: 0; border-radius: 16px; padding: 16px; background: #1c1c1e; color: #fff; font-size: 17px; font-weight: 700; }
 .cel-confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
 body.covered .rain { visibility: hidden; }
+/* full-screen Activity/celebration on top: stop drawing the glass controls hidden underneath */
+body.covered :is(.today-chip, .fab-col, .cond, .legend, .bottom, .weather-banner) { visibility: hidden; }
 .tr-series { width: 100%; margin-top: 26px; }
 .tr-series-h { text-align: left; font-size: 15px; font-weight: 800; margin: 0 2px 8px; }
 .tr-series-row { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
 .tr-series-row .aw-mini { width: 74px; }
 .tr-series-row .aw-mini.current span { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
-.medal.badge { object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)); }
+.medal.badge { object-fit: contain; }
+.tr-stage .medal.badge, .cel-medal .medal.badge { filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)); }
 .medal.badge.locked { filter: grayscale(1) brightness(.42) contrast(1.1); opacity: .85; }
 
 /* ---------- Liquid Glass (iOS 26 style) ----------
@@ -477,3 +480,12 @@ body.covered .rain { visibility: hidden; }
   .glass { background: var(--lg-fill), rgba(28, 28, 32, .22); }
   .rec-panel.glass, .legend.glass { background: var(--lg-fill), rgba(20, 20, 24, .45); }
 }
+/* Performance: the lens is re-computed on every frame the map behind it changes. While the map is
+   moving (pan/zoom, or following you during a ride) use a light blur instead — same look at a glance,
+   a fraction of the GPU work. The full lens comes back as soon as the map settles. */
+body.map-moving :is(.glass, .end-btn, .cel-done, .sheet.act .icon-btn, .start-btn),
+body.recording :is(.glass, .end-btn, .start-btn) {
+  -webkit-backdrop-filter: blur(10px) brightness(1.08) !important; backdrop-filter: blur(10px) brightness(1.08) !important;
+}
+body.map-moving .glass, body.recording .glass { background: var(--lg-fill), rgba(28, 28, 32, .4); }
+body.recording .rec-panel.glass { background: var(--lg-fill), rgba(20, 20, 24, .6); }
