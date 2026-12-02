@@ -141,6 +141,55 @@
     ]
   },
   {
+    "id": "S3G",
+    "title": "Gamified celebrations",
+    "status": "todo",
+    "detail": "4 reactions (party/fire/clap/rocket) with matching animation + haptics + optional sound on both sides; Kudos points (+5 give, +10 receive, +10 first-to-cheer within 1 h, daily cap); hold-to-charge Mega celebration (ring charge, 2× Kudos, 3/day); combo counter when cheering several badges in a row; cheer streak 💛 next to the ride streak; Team Spirit trophy family (Cheerleader, Crowd Favourite, Lightning Fan, Hype Squad, Good Friend, Rally) with Gemini badge art, earned server-side and synced into the trophy case; celebrated-you modal as reward (avatars pop in with reactions, Kudos roll-up, progress to next social trophy, Share card 'Celebrated by N friends'); weekly Top Supporters tab with 👑; 'Race me to it' button that starts a friends challenge for the next tier.",
+    "definitionOfDone": "Server tests for Kudos rules, caps, first/mega/combo and social trophy thresholds; on two phones a Mega 🚀 cheer animates on both sides, Kudos/combo/First! update, and the 10th cheer given unlocks Cheerleader bronze which followers then see in their Celebrate modal.",
+    "children": [
+      {
+        "id": "S3G.1",
+        "title": "Reactions: animations, haptics, sounds (app)",
+        "status": "todo"
+      },
+      {
+        "id": "S3G.2",
+        "title": "Kudos ledger + caps + first/mega/combo rules (server) + tests",
+        "status": "todo"
+      },
+      {
+        "id": "S3G.3",
+        "title": "Hold-to-charge Mega button + combo counter UI",
+        "status": "todo"
+      },
+      {
+        "id": "S3G.4",
+        "title": "Cheer streak (server + profile UI)",
+        "status": "todo"
+      },
+      {
+        "id": "S3G.5",
+        "title": "Team Spirit trophies: rules, badge art, sync into trophy case",
+        "status": "todo"
+      },
+      {
+        "id": "S3G.6",
+        "title": "Celebrated-you reward modal (avatar pop-in, Kudos roll-up, progress, share card)",
+        "status": "todo"
+      },
+      {
+        "id": "S3G.7",
+        "title": "Top Supporters weekly tab + 👑",
+        "status": "todo"
+      },
+      {
+        "id": "S3G.8",
+        "title": "'Race me to it' → friends challenge preset",
+        "status": "todo"
+      }
+    ]
+  },
+  {
     "id": "S4",
     "title": "Group + friends leaderboards",
     "status": "todo",

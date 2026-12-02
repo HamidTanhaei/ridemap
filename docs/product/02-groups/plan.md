@@ -133,6 +133,58 @@ Every challenge is stored as a **rule**: what to measure, how to combine rides, 
    - At most one modal per app open, celebrations-for-you first, then friends' badges.
    - Respect "Pause celebrations" in settings.
 
+**Gamified celebrations**
+
+Celebrating should feel like a game, not just a "like".
+
+- **Celebration types.** Pick one of 4 reactions. Each has its own animation, haptic pattern and short sound (sound only if the phone isn't muted):
+
+  | Reaction | Effect |
+  |---|---|
+  | 🎉 Party | confetti |
+  | 🔥 On fire | flame burst |
+  | 👏 Applause | ripple |
+  | 🚀 Rocket | the badge launches upward with a trail |
+
+  The friend sees the same animation when they open the "celebrated you" modal.
+
+- **Cheer points (Kudos).**
+  - Every celebration you give earns +5 Kudos. Every celebration you receive earns +10.
+  - **First to cheer** within 1 hour of the badge earns a +10 bonus, shown with a "⚡ First!" tag on your avatar in the modal.
+  - Kudos appear on your profile and give a small XP bonus later, once levels exist (01-gamification phase 3).
+  - Abuse caps: one cheer per badge per person, and Kudos from cheers are limited to 100 a day.
+
+- **Hold-to-power-up.**
+  - Tapping Celebrate gives a normal cheer. Holding it charges a ring (the activity-ring style) for up to 1.5 s. Release at full charge for a **Mega celebration**: bigger animation, a "MEGA" label on the friend's side and 2× Kudos for both.
+  - Limited to 3 Mega celebrations a day, so they stay special.
+
+- **Combo.** When several friends' badges are waiting, celebrating them back to back builds a combo counter ("×3 combo!"). The counter shakes and the effects grow, and the last card shows "+35 Kudos" with the counter rolling up.
+
+- **Cheer streak.** Celebrate at least one friend on consecutive days and a 💛 streak counter appears next to the 🔥 ride streak on your profile. Breaking it is gentle: no notifications nag about it.
+
+- **Social trophies** (a new "Team Spirit" family in the trophy case, using the same badge art pipeline):
+
+  | Trophy | Earned by |
+  |---|---|
+  | Cheerleader (bronze/silver/gold/platinum) | giving 10 / 50 / 200 / 1,000 celebrations |
+  | Crowd Favourite (b/s/g/p) | receiving 10 / 50 / 200 / 1,000 celebrations |
+  | Lightning Fan | being first to cheer 25 times |
+  | Hype Squad | one badge of yours gets 10+ celebrations |
+  | Good Friend | a 7-day cheer streak |
+  | Rally | celebrating 5 friends in one combo |
+
+  These are earned on the server, then synced into the local trophy case. They trigger the same Celebrate flow for followers.
+
+- **"Celebrated you" modal as a reward moment:**
+  - The badge returns with the shine.
+  - Friends' avatars pop in one by one with their reaction icons, and the Kudos counter rolls up ("+40 Kudos").
+  - A progress line toward the next social trophy appears ("12 / 50 to Crowd Favourite silver").
+  - The modal ends with **Share** (share card with "Celebrated by 12 friends") and **Follow back** buttons.
+
+- **Weekly "Top Supporters".** The friends/group leaderboards get a Kudos tab that ranks who celebrated most this week. The weekly #1 gets a temporary 👑 on their avatar.
+
+- **Turn your friend's badge into a goal.** In the badge modal, under Celebrate, a "Race me to it" button starts a ready-made friends challenge toward the next tier of the same trophy family. This links celebrations to challenges.
+
 ## 5. Architecture
 
 ```
@@ -181,8 +233,12 @@ challenge_invites (challenge_id, user_id)                       -- friends chall
 challenge_entries (challenge_id, user_id, joined_at, value numeric, finished_at timestamptz,
                 riding_s int, distance_m int, avg_kmh real, rank int, ride_ids text[],
                 pk(challenge_id,user_id))
-cheers         (trophy_owner_id, trophy_id, from_user_id, created_at,
-                pk(trophy_owner_id, trophy_id, from_user_id))
+cheers         (trophy_owner_id, trophy_id, from_user_id, reaction text  -- party|fire|clap|rocket
+                , mega bool, first bool, created_at, pk(trophy_owner_id, trophy_id, from_user_id))
+kudos_ledger   (id bigserial, user_id, amount int, reason text  -- cheer_given|cheer_received|first|mega|combo
+                , ref text, created_at)                         -- daily cap enforced on insert
+user_social    (user_id pk, kudos int, cheer_streak int, best_cheer_streak int, last_cheer_day date,
+                megas_today int, megas_day date)
 seen           (user_id, kind text, ref text, seen_at, pk(user_id, kind, ref))  -- which modals were shown
 inbox          (id bigserial, user_id, event_id, read_at)      -- per-user notifications
 ```
@@ -216,7 +272,8 @@ POST   /v1/follows/:userId | DELETE /v1/follows/:userId | DELETE /v1/followers/:
 GET    /v1/me/following | /v1/me/followers | /v1/me/friends
 GET    /v1/me/pending                → {badgesFromFollowing:[…unseen], cheersForMe:[…grouped by badge]}  (drives the open-app modals)
 POST   /v1/seen                      [{kind:'badge'|'cheers', ref}]
-POST   /v1/cheers                    {ownerId, trophyId}                  (idempotent) → notifies owner
+POST   /v1/cheers                    {ownerId, trophyId, reaction, mega, comboIndex}   (idempotent) → {kudos, first, combo, newTrophies}
+GET    /v1/me/social                 (kudos, cheer streak, megas left today, social trophy progress)
 GET    /v1/trophies/:ownerId/:trophyId/cheers
 POST   /v1/groups                    {name}                               → group (caller = leader)
 POST   /v1/groups/join               {code}
@@ -301,5 +358,7 @@ GET    /v1/inbox?since=              | POST /v1/inbox:read
    - Reminders, close job, results and podium UI.
    - Celebration hook.
 7. **S6 Hardening:** fair-play flags, delete account, backups, load test with 50-member groups, ship.
+
+**Gamification acceptance:** a Mega 🚀 celebration shows the rocket on both phones; Kudos, the "⚡ First!" bonus and the combo counter update correctly; the 10th celebration given unlocks Cheerleader bronze, which then shows up in followers' Celebrate modals.
 
 **Definition of done for the feature:** two real phones, B following A. A earns a badge. B opens the app, sees the modal and taps Celebrate. A gets the notification, and on opening the app sees "B celebrated your … badge". Then, with both phones in one group: A ride on phone A earns a badge, and phone B gets the notification. A 20 km challenge with both phones shows live progress, closes at the deadline, and shows correct per-person results (finish time, riding time, average speed).
