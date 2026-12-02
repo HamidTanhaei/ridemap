@@ -1,0 +1,27 @@
+# RideMap API on the Tehran host: /srv/ridemap (see server/README.md).
+# The api is published on docker0 only; the store nginx proxies ridemap.kharejikala.com to it.
+name: ridemap
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ridemap
+      POSTGRES_DB: ridemap
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ridemap"]
+      interval: 10s
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://ridemap:${POSTGRES_PASSWORD}@postgres:5432/ridemap
+      API_SECRET: ${API_SECRET:?set in .env}
+      PORT: "8080"
+    ports:
+      - "172.17.0.1:19310:8080"
