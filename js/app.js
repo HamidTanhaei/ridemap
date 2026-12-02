@@ -876,6 +876,8 @@ const measure = createMeasure(map, {
     $('measure-total').textContent = fmtDist(total);
     $('measure-title').textContent = reversed && count > 1 ? `Way back · ${count} → 1` : 'Total distance';
     $('measure-reverse').classList.toggle('on', !!reversed);
+    $('measure-undo').classList.toggle('hidden', count === 0);
+    $('measure-clear').classList.toggle('hidden', count === 0);
     $('measure-climb').classList.toggle('hidden', count < 2);
     $('measure-climb').innerHTML = loading ? '<span class="muted">Loading heights…</span>'
       : `<span class="up">↑ ${Math.round(up)} m</span><span class="down">↓ ${Math.round(down)} m</span>`;

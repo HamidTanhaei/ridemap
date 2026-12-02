@@ -515,3 +515,10 @@ body.recording .fab-col { bottom: calc(196px + var(--safe-b)); }
 .mk-row i { width: 22px; height: 5px; border-radius: 3px; }
 .mk-row i.mk-bike { height: 4px; background: repeating-linear-gradient(90deg, #2ef2d0 0 6px, transparent 6px 10px); }
 .mk-hint { color: #8e8e93; font-weight: 500; font-size: 12px; }
+
+/* measure tools: one horizontal glass capsule at the bottom, thumb-reachable */
+.measure-tools { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(28px + var(--safe-b)); top: auto;
+  flex-direction: row; gap: 4px; padding: 5px; border-radius: 30px; }
+.measure-tools button { width: 50px; height: 50px; font-size: 20px; }
+.measure-tools button.hidden { display: none; }
+.measure-hud .measure-total { margin-right: 0; }
