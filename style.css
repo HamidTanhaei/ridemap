@@ -489,3 +489,29 @@ body.recording :is(.glass, .end-btn, .start-btn) {
 }
 body.map-moving .glass, body.recording .glass { background: var(--lg-fill), rgba(28, 28, 32, .4); }
 body.recording .rec-panel.glass { background: var(--lg-fill), rgba(20, 20, 24, .6); }
+
+/* ---------- clean map layout ----------
+   top: Today pill (left) + weather pill (right) on one row; map tools: one capsule bottom-right above Start;
+   everything else (totals, colour key) lives in Activity. */
+.today-chip { padding: 6px 14px 6px 6px; gap: 10px; }
+.today-text b { font-size: 22px; }
+.today-text small { font-size: 10px; }
+.today-chip .chev { display: none; }
+.cond { top: calc(12px + var(--safe-t)); left: auto; right: 12px; padding: 0 14px; height: 58px; gap: 12px; align-items: center; border-radius: 29px; }
+.cond .cond-item:nth-child(2), .cond small { display: none; }
+.cond-val b { font-size: 17px; }
+.weather-banner { top: calc(80px + var(--safe-t)); }
+.fab-col { top: auto; bottom: calc(104px + var(--safe-b)); right: 12px; }
+body.recording .fab-col { bottom: calc(196px + var(--safe-b)); }
+.leaflet-control-attribution { font-size: 8.5px !important; opacity: .55; }
+/* Your Map card in Activity */
+.map-key { background: #1c1c1e; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.mk-stats { display: flex; gap: 26px; }
+.mk-stats div { display: flex; flex-direction: column; }
+.mk-stats b { font-family: var(--font-num); font-size: 26px; font-weight: 800; color: #fff; }
+.mk-stats span, .mk-title { color: #98989f; font-size: 12.5px; font-weight: 600; }
+.mk-row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; font-weight: 600; }
+.mk-row span { display: inline-flex; align-items: center; gap: 6px; }
+.mk-row i { width: 22px; height: 5px; border-radius: 3px; }
+.mk-row i.mk-bike { height: 4px; background: repeating-linear-gradient(90deg, #2ef2d0 0 6px, transparent 6px 10px); }
+.mk-hint { color: #8e8e93; font-weight: 500; font-size: 12px; }

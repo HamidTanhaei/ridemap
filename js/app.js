@@ -25,7 +25,7 @@ const THEMES = {
   },
 };
 const WEIGHT = [0, 5, 6, 6, 7, 8];
-let theme = localStorage.getItem('ridemap-theme') || 'gta';
+let theme = 'gta'; // dark map only
 const T = () => THEMES[theme];
 const MAX_ACCURACY = 35; // m — ignore fixes worse than this
 const MIN_STEP = 3;      // m — ignore jitter smaller than this
@@ -101,17 +101,11 @@ function applyTheme(name) {
   if (gl) { map.removeLayer(lightLayer); if (!map.hasLayer(gl)) gl.addTo(map); }
   else { if (gtaLayer) map.removeLayer(gtaLayer); if (!map.hasLayer(lightLayer)) lightLayer.addTo(map); }
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'gta' ? '#0b0d0f' : '#0f172a');
-  renderLegend();
   if (map._loaded) { renderRidden(); renderTraces(); }
   liveLine?.setStyle({ color: T().live });
   accCircle?.setStyle({ color: T().acc });
 }
 
-function renderLegend() {
-  const c = T().colors;
-  $('legend-row').innerHTML = ['1×', '2×', '3×', '4×', '5×+']
-    .map((n, i) => `<span><i style="background:${c[i + 1]}"></i>${n}</span>`).join('');
-}
 const renderer = L.canvas({ padding: 0.5, tolerance: 8 });
 const traceLayer = L.layerGroup().addTo(map);
 const riddenLayer = L.layerGroup().addTo(map);
@@ -187,11 +181,6 @@ function renderTraces() {
 }
 
 function renderStats() {
-  let total = 0, unique = 0;
-  for (const r of rides) total += r.distance || 0;
-  for (const k of ridden) unique += segments.get(k)?.len || 0;
-  $('st-km').textContent = fmtKm(total);
-  $('st-unique').textContent = fmtKm(unique);
   // today's rings on the map chip
   const goals = loadGoals();
   const today = dailyStats(rides, segments).get(dayKey(Date.now()));
@@ -743,6 +732,19 @@ function homeHTML(days, goals) {
   const aw = awardsNow();
   h += awardsHomeHTML(aw);
   h += streakRecordsHTML(aw, { km: (v) => n1(v) });
+  // map key + all-time totals (moved here from the map screen to keep the map clean)
+  {
+    let total = 0, unique = 0;
+    for (const r of rides) total += r.distance || 0;
+    for (const k of ridden) unique += segments.get(k)?.len || 0;
+    const c = T().colors;
+    h += `<h3 class="act-h">Your Map</h3><div class="map-key">
+      <div class="mk-stats"><div><b>${fmtKm(total)}</b><span>km ridden</span></div><div><b>${fmtKm(unique)}</b><span>km of streets</span></div></div>
+      <div class="mk-title">Street colour = times you rode it</div>
+      <div class="mk-row">${['1×', '2×', '3×', '4×', '5×+'].map((n, i) => `<span><i style="background:${c[i + 1]}"></i>${n}</span>`).join('')}</div>
+      <div class="mk-row"><span><i class="mk-bike"></i>Bike path</span><span class="mk-hint">Tap a street on the map to see its count</span></div>
+    </div>`;
+  }
   // history
   const keys = [...days.keys()].sort().reverse();
   if (!keys.length) {
@@ -901,7 +903,6 @@ $('measure-exit').onclick = () => {
   $('measure-hud').classList.add('hidden');
   follow = followBeforeMeasure;
 };
-$('btn-theme').onclick = () => applyTheme(theme === 'gta' ? 'light' : 'gta');
 $('btn-finish').onclick = finishRide;
 $('btn-rides').onclick = () => { sheetView = 'home'; viewStack = []; goalsOpen = false; renderRideList(); $('sheet').classList.toggle('hidden'); };
 // tapping the map clears a ride highlight
@@ -1050,7 +1051,7 @@ renderConditions();
 setInterval(() => updateConditions(), 5 * 60000);
 map.on('moveend', () => { if (!cond) updateConditions(); });
 
-applyTheme(theme);
+applyTheme('gta');
 
 (async function boot() {
   await load();
