@@ -70,7 +70,7 @@ export function trophyDetailHTML(id, res) {
   const fam = TROPHIES.filter((x) => x.family === t.family);
   const nextT = fam.find((x) => !res.byId[x.id] && x.threshold > t.threshold);
   return `<div class="tr-detail">
-    <div class="tr-stage${e ? ' earned' : ''}" style="--glow:${RIBBONS[t.family][0]}">${medalSVG(id, { size: 210, locked: !e })}<i class="tr-shine"></i></div>
+    <div class="tr-stage${e ? ' earned' : ''}" style="--glow:${RIBBONS[t.family][0]}"><span class="tr-medal">${medalSVG(id, { size: 210, locked: !e })}<i class="tr-shine" style="--badge:url(${badgeURL(id)})"></i></span></div>
     <div class="tr-tier tier-${t.tier}">${TIER_NAMES[t.tier]} · ${FAMILIES[t.family].name}</div>
     <h2>${esc(t.name)}</h2>
     <p>${esc(t.desc)}</p>
