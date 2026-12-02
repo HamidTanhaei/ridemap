@@ -422,3 +422,58 @@ body.covered .rain { visibility: hidden; }
 .tr-series-row .aw-mini.current span { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 .medal.badge { object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)); }
 .medal.badge.locked { filter: grayscale(1) brightness(.42) contrast(1.1); opacity: .85; }
+
+/* ---------- Liquid Glass (iOS 26 style) ----------
+   translucent body + strong blur, a bright specular rim that catches light top-left / bottom-right,
+   a soft inner sheen, and a "bloom" when pressed. */
+:root {
+  --lg-fill: linear-gradient(180deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.05) 45%, rgba(255,255,255,.08) 100%);
+  --lg-rim: linear-gradient(135deg, rgba(255,255,255,.75) 0%, rgba(255,255,255,.12) 28%, rgba(255,255,255,0) 50%, rgba(255,255,255,.1) 72%, rgba(255,255,255,.45) 100%);
+  --lg-shadow: 0 12px 32px rgba(0,0,0,.38), 0 2px 6px rgba(0,0,0,.25), inset 0 1px 1px rgba(255,255,255,.28), inset 0 -1px 2px rgba(255,255,255,.06), inset 0 0 18px rgba(255,255,255,.05);
+}
+:where(.glass, .lg, .end-btn, .tr-share, .cel-done, .icon-btn, .start-btn) { position: relative; } /* zero specificity: fixed elements keep position: fixed */
+.glass, .lg, .end-btn, .tr-share, .cel-done, .sheet.act .icon-btn, .start-btn, body.theme-gta .start-btn {
+  isolation: isolate;
+  -webkit-backdrop-filter: blur(18px) saturate(190%) brightness(1.08); backdrop-filter: blur(18px) saturate(190%) brightness(1.08);
+  box-shadow: var(--lg-shadow);
+  transition: transform .25s cubic-bezier(.3,1.6,.5,1), filter .2s, box-shadow .2s;
+}
+.glass { background: var(--lg-fill), rgba(28, 28, 32, .42); border: 0; }
+.rec-panel.glass, .legend.glass { background: var(--lg-fill), rgba(20, 20, 24, .58); }
+/* specular rim: a 1px gradient border drawn with a mask */
+.glass::after, .lg::after, .end-btn::after, .tr-share::after, .cel-done::after, .sheet.act .icon-btn::after, .start-btn::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
+  background: var(--lg-rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* press: liquid bloom — swells slightly and lights up */
+.glass:is(button):active, .end-btn:active, .tr-share:active, .cel-done:active, .sheet.act .icon-btn:active, .start-btn:active {
+  transform: scale(1.04); filter: brightness(1.18);
+  box-shadow: var(--lg-shadow), 0 0 0 1px rgba(255,255,255,.12), 0 0 24px rgba(255,255,255,.12);
+}
+.fab, .measure-tools button { transition: transform .25s cubic-bezier(.3,1.6,.5,1), background .2s; }
+.fab:active, .measure-tools button:active { transform: scale(1.12); background: radial-gradient(circle at 50% 35%, rgba(255,255,255,.32), rgba(255,255,255,.08) 70%); }
+.fab.active { background: radial-gradient(circle at 50% 30%, rgba(90,170,255,.95), rgba(10,110,240,.85)); box-shadow: inset 0 1px 1px rgba(255,255,255,.5), 0 4px 14px rgba(10,132,255,.45); }
+
+/* tinted glass buttons */
+.start-btn, body.theme-gta .start-btn {
+  background: linear-gradient(180deg, rgba(255,255,255,.35) 0%, rgba(255,255,255,0) 50%), linear-gradient(135deg, rgba(184,255,60,.88) 0%, rgba(52,199,89,.82) 100%);
+  box-shadow: var(--lg-shadow), 0 10px 30px rgba(52,199,89,.45);
+}
+.start-ico { box-shadow: inset 0 1px 1px rgba(255,255,255,.18), 0 2px 6px rgba(0,0,0,.3); }
+.end-btn { background: var(--lg-fill), rgba(255,69,58,.26); }
+.end-btn:active { background: var(--lg-fill), rgba(255,69,58,.4); }
+.tr-share { background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(235,235,240,.82)); color: #000; box-shadow: var(--lg-shadow), 0 8px 24px rgba(255,255,255,.15); }
+.cel-done, .sheet.act .icon-btn { background: var(--lg-fill), rgba(58,58,64,.45); }
+
+/* Liquid Glass refraction: clearer glass (less frost) + lens distortion of the map behind.
+   Browsers without SVG backdrop filters keep the frosted version above. */
+@supports (backdrop-filter: url(#lg-lens)) {
+  .glass, .end-btn, .cel-done, .sheet.act .icon-btn {
+    -webkit-backdrop-filter: url(#lg-lens) blur(2px) saturate(200%) brightness(1.12);
+    backdrop-filter: url(#lg-lens) blur(2px) saturate(200%) brightness(1.12);
+  }
+  .glass { background: var(--lg-fill), rgba(28, 28, 32, .22); }
+  .rec-panel.glass, .legend.glass { background: var(--lg-fill), rgba(20, 20, 24, .45); }
+}

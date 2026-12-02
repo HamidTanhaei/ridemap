@@ -107,6 +107,8 @@ const pieces = (from, count) => Object.fromEntries(Array.from({ length: count },
   let r = computeAwards([ride(at(2026, 9, 1, 1), 3, 15)], segments, goals);
   assert.ok(!r.byId['early-bird'] && r.byId['night-owl'], '1 am');
   r = computeAwards([ride(at(2026, 9, 1, 3), 3, 15)], segments, goals);
+  assert.ok(!computeAwards([ride(at(2026, 9, 1, 5), 1.5, 10)], segments, goals).byId['early-bird'], 'needs 2 km');
+  assert.ok(!computeAwards([ride(at(2026, 9, 1, 23), 1.9, 10)], segments, goals).byId['night-owl'], 'needs 2 km');
   assert.ok(r.byId['early-bird'] && !r.byId['night-owl'], '3 am');
 }
 
