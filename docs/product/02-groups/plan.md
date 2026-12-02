@@ -1,6 +1,6 @@
 # 02 — Friends, groups, badge celebrations and challenges (online features)
 
-**Status:** Planned (2026-12-02), waiting on decisions in §10
+**Status:** Milestone 1 shipped 2026-12-02 (server + friends + celebrations) · groups, leaderboards, challenges next
 **Owner:** Hamid · **App:** RideMap (web + Android APK) · **New:** `server/` (Node + Postgres)
 
 ## 1. Problem
@@ -362,3 +362,28 @@ GET    /v1/inbox?since=              | POST /v1/inbox:read
 **Gamification acceptance:** a Mega 🚀 celebration shows the rocket on both phones; Kudos, the "⚡ First!" bonus and the combo counter update correctly; the 10th celebration given unlocks Cheerleader bronze, which then shows up in followers' Celebrate modals.
 
 **Definition of done for the feature:** two real phones, B following A. A earns a badge. B opens the app, sees the modal and taps Celebrate. A gets the notification, and on opening the app sees "B celebrated your … badge". Then, with both phones in one group: A ride on phone A earns a badge, and phone B gets the notification. A 20 km challenge with both phones shows live progress, closes at the deadline, and shows correct per-person results (finish time, riding time, average speed).
+
+## 13. Milestone 1 notes (2026-12-02)
+
+**Decisions taken**, using the §10 recommendations since there was no answer yet:
+- API at `ridemap.kharejikala.com`, on the Tehran host through the store nginx.
+- Device account with a recovery code.
+- In-app inbox for notifications; FCM is deferred until a Firebase project exists.
+
+**Stack changes from §5:**
+- Plain ESM JavaScript, not TypeScript, the same as the app.
+- Fastify's built-in JSON-schema validation instead of zod.
+- `pg` in production; PGlite (in-process Postgres) for tests and local dev, so no Docker is needed.
+- No pg-boss yet: Milestone 1 has no scheduled jobs.
+
+**Deploy:**
+- `/srv/ridemap` (compose: `postgres:17-alpine` + api), published on `172.17.0.1:19310`, with a ufw rule for 172.16.0.0/12.
+- Server block in kharejikala `deploy/tehran/nginx/default.conf.template` (commit 88fb14b3).
+- Nightly `pg_dump` cron at 03:30, keeping 14 days.
+
+**Open:**
+- The Cloudflare DNS record `ridemap` → A 213.108.242.115, proxied, is an operator action.
+- Groups UI, leaderboards and challenges.
+- Top Supporters and "Race me to it".
+- FCM push.
+- Android App Links for https share links. Today the share page has an "Open in RideMap" `ridemap://` button.

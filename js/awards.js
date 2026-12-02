@@ -14,6 +14,7 @@ export const FAMILIES = {
   rings: { name: 'Rings', unit: 'days', emblem: 'rings' },
   special: { name: 'Specials', unit: '', emblem: 'star' },
   weather: { name: 'Weather', unit: '', emblem: 'cloud' },
+  team: { name: 'Team Spirit', unit: '', emblem: 'star', server: true },
 };
 
 export const TROPHIES = [
@@ -57,6 +58,20 @@ export const TROPHIES = [
   T('hot-day', 'weather', 'special', 'Hot Wheels', 1, 'Ride when it is 35 °C or hotter'),
   T('cold-day', 'weather', 'special', 'Ice Rider', 1, 'Ride when it is 3 °C or colder'),
   T('clean-air', 'weather', 'special', 'Fresh Air', 1, 'Ride when the air quality is good (AQI ≤ 50)'),
+
+  // Team Spirit: earned on the server from celebrations (ids match server/src/social.js)
+  T('cheer-10', 'team', 'bronze', 'Cheerleader', 10, 'Celebrate 10 friends’ badges'),
+  T('cheer-50', 'team', 'silver', 'Cheer Captain', 50, 'Celebrate 50 friends’ badges'),
+  T('cheer-200', 'team', 'gold', 'Hype Machine', 200, 'Celebrate 200 friends’ badges'),
+  T('cheer-1000', 'team', 'platinum', 'Legendary Fan', 1000, 'Celebrate 1,000 friends’ badges'),
+  T('crowd-10', 'team', 'bronze', 'Crowd Favourite', 10, 'Receive 10 celebrations'),
+  T('crowd-50', 'team', 'silver', 'Fan Club', 50, 'Receive 50 celebrations'),
+  T('crowd-200', 'team', 'gold', 'Superstar', 200, 'Receive 200 celebrations'),
+  T('crowd-1000', 'team', 'platinum', 'Icon', 1000, 'Receive 1,000 celebrations'),
+  T('lightning-25', 'team', 'special', 'Lightning Fan', 25, 'Be the first to celebrate 25 times'),
+  T('hype-10', 'team', 'special', 'Hype Squad', 10, 'Get 10 celebrations on one badge'),
+  T('goodfriend-7', 'team', 'special', 'Good Friend', 7, 'Celebrate friends 7 days in a row'),
+  T('rally-5', 'team', 'special', 'Rally', 5, 'Celebrate 5 badges in one combo'),
 ];
 
 export const TROPHY_BY_ID = Object.fromEntries(TROPHIES.map((t) => [t.id, t]));
@@ -67,7 +82,8 @@ const prevDay = (k) => { const [y, m, d] = k.split('-').map(Number); return dayK
 
 // Main entry. rides: saved rides; segments: Map key→{len}; goals: Activity goals.
 // Returns { earned: [{id, at, rideId}], progress: {family: value}, streak: {current, best}, records, byId }
-export function computeAwards(rides, segments, goals, now = Date.now()) {
+// social = { trophies: [{id, earnedAt}], progress: {trophyId: {value}} } from the server (Team Spirit)
+export function computeAwards(rides, segments, goals, now = Date.now(), social = null) {
   const sorted = [...rides].filter((r) => r.end).sort((a, b) => a.start - b.start);
   const earned = new Map(); // id -> {id, at, rideId}
   const give = (id, ride) => { if (!earned.has(id)) earned.set(id, { id, at: ride.end, rideId: ride.id }); };
@@ -157,6 +173,8 @@ export function computeAwards(rides, segments, goals, now = Date.now()) {
     distance: totalKm, longride: records.longest?.value || 0, climb: totalClimb, explore: newKm,
     streak: best, rings: ringDays.size, 'friday-4': fridays.size, 'explore-1': curiousKm,
   };
+  for (const t of social?.trophies || []) if (TROPHY_BY_ID[t.id] && !earned.has(t.id)) earned.set(t.id, { id: t.id, at: t.earnedAt, rideId: null });
+  for (const [id, p] of Object.entries(social?.progress || {})) progress[id] = p.value;
   return { earned: [...earned.values()].sort((a, b) => a.at - b.at), byId: Object.fromEntries(earned), progress, streak: { current, best }, records };
 }
 

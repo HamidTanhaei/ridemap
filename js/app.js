@@ -6,6 +6,7 @@ import { roadsForTrack, prefetchAround } from './roads.js';
 import { gtaStyle } from './gta-style.js';
 import { createMeasure, fmtDist, profileSVG } from './measure.js';
 import { rideClimb } from './elevation.js';
+import * as social from './social-ui.js';
 import { fetchWeather, createRainLayer, weatherText, weatherIcon } from './weather.js';
 import { computeAwards, newTrophies, TROPHY_BY_ID } from './awards.js';
 import { awardsHomeHTML, streakRecordsHTML, awardsGridHTML, trophyDetailHTML, trophyCard, shareCanvas, celebrationHTML, confetti, flameSVG } from './awards-ui.js';
@@ -447,12 +448,17 @@ async function saveRide({ id, start, end, points, distance }) {
   awardsCache = null;
   renderStats();
   celebrate(ride, before);
+  social.onRideSaved(ride, awardsNow());
 }
 
 // ---------- awards ----------
 let awardsCache = null;
 function awardsNow() {
-  if (!awardsCache) awardsCache = computeAwards(rides, segments, loadGoals());
+  if (!awardsCache) {
+    let soc = null;
+    try { soc = JSON.parse(localStorage.getItem('ridemap-social')); } catch { /* none */ }
+    awardsCache = computeAwards(rides, segments, loadGoals(), Date.now(), soc);
+  }
   return awardsCache;
 }
 const SEEN_KEY = 'ridemap-awards-seen';
@@ -514,13 +520,13 @@ $('celebrate').addEventListener('click', (e) => {
   }
 });
 
-async function shareTrophy(id, btn) {
+async function shareTrophy(id, btn, extra = {}) {
   const t = TROPHY_BY_ID[id];
   btn?.classList.add('busy');
   try {
     const aw = awardsNow();
     const totalKm = rides.reduce((s, r) => s + (r.distance || 0), 0) / 1000;
-    const canvas = await trophyCard(id, aw, { totalKm: totalKm.toFixed(totalKm >= 100 ? 0 : 1), streak: aw.streak.best, trophies: aw.earned.length });
+    const canvas = await trophyCard(id, aw, { totalKm: totalKm.toFixed(totalKm >= 100 ? 0 : 1), streak: aw.streak.best, trophies: aw.earned.length, ...extra });
     const r = await shareCanvas(canvas, {
       title: `${t.name} — RideMap`, text: `I earned the "${t.name}" trophy on RideMap 🚲 ${t.desc}.`,
       filename: `ridemap-${id}.png`, native: NativeShare,
@@ -699,6 +705,8 @@ function renderRideList() {
   } else if (sheetView.startsWith('trophy:')) {
     $('sheet-title').textContent = '';
     el.innerHTML = trophyDetailHTML(sheetView.slice(7), aw);
+  } else if (social.isSocialView(sheetView)) {
+    social.renderSocialView(el, sheetView, (t) => { $('sheet-title').textContent = t; });
   } else {
     $('sheet-title').textContent = isHome ? 'Activity' : fmtDayLong(sheetView);
     el.innerHTML = isHome ? homeHTML(days, goals) : dayHTML(days.get(sheetView), goals);
@@ -730,6 +738,7 @@ function homeHTML(days, goals) {
     </div>`;
   }
   const aw = awardsNow();
+  h += social.socialHomeHTML();
   h += awardsHomeHTML(aw);
   h += streakRecordsHTML(aw, { km: (v) => n1(v) });
   // map key + all-time totals (moved here from the map screen to keep the map clean)
@@ -806,9 +815,11 @@ function showOnMap(list) {
   $('sheet').classList.add('hidden');
 }
 
-function openView(v) { viewStack.push(sheetView); sheetView = v; renderRideList(); $('ride-list').scrollTop = 0; }
+function openView(v, { replace = false } = {}) { if (!replace) viewStack.push(sheetView); sheetView = v; renderRideList(); $('ride-list').scrollTop = 0; }
 $('btn-back').onclick = () => { sheetView = viewStack.pop() || 'home'; renderRideList(); $('ride-list').scrollTop = 0; };
 
+$('ride-list').addEventListener('input', (e) => social.onSocialInput(e));
+$('ride-list').addEventListener('change', (e) => social.onSocialInput(e));
 $('ride-list').addEventListener('input', (e) => {
   const k = e.target.dataset.goal;
   if (!k) return;
@@ -818,8 +829,10 @@ $('ride-list').addEventListener('input', (e) => {
 });
 
 $('ride-list').addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-act], [data-day], [data-trophy], .ride');
+  if (e.target.closest('[data-av]')) return social.onSocialInput(e);
+  const t = e.target.closest('[data-act], [data-day], [data-trophy], [data-user], .ride');
   if (!t) return;
+  if (await social.onSocialClick(t)) return;
   const act = t.dataset.act;
   if (act === 'awards') return openView('awards');
   if (act === 'share') return shareTrophy(t.dataset.trophy, t);
@@ -1088,5 +1101,35 @@ applyTheme('gta');
   if (loadSeen() == null) markSeen(awardsNow().earned.map((e) => e.id)); // don't celebrate old trophies
   setTimeout(backfillClimb, 4000);
   addEventListener('online', backfillClimb);
+  // ---------- friends & celebrations ----------
+  social.initSocial({
+    toast, openView, native: NativeShare,
+    rerender: () => renderRideList(),
+    back: () => $('btn-back').click(),
+    rides: () => rides,
+    awards: () => awardsNow(),
+    shareTrophy,
+    busy: () => !!rec || autoMode || measure.active || !$('celebrate').classList.contains('hidden'),
+    openSheet: (v) => { viewStack = ['home']; sheetView = v; renderRideList(); $('sheet').classList.remove('hidden'); },
+    onSocial: (data) => {
+      localStorage.setItem('ridemap-social', JSON.stringify(data));
+      awardsCache = null; renderStats();
+      if (!$('sheet').classList.contains('hidden') && sheetView === 'home') renderRideList();
+    },
+    notify: (lines) => {
+      if (!Notifs) return;
+      Notifs.schedule({ notifications: lines.slice(-3).map(([title, body], k) => ({ id: (Date.now() % 2e9) + k, title, body })) }).catch(() => {});
+    },
+  });
+  setTimeout(() => social.checkPending(), 3000);
+  const linkUser = new URLSearchParams(location.search).get('u');
+  if (linkUser) setTimeout(() => social.openProfileLink(linkUser), 800);
+  if (NATIVE) {
+    const AppPlugin = registerPlugin('App');
+    AppPlugin.addListener('appUrlOpen', ({ url }) => {
+      const m = /^ridemap:\/\/u\/([a-z0-9_.]+)/i.exec(url) || /\/u\/([a-z0-9_.]+)/i.exec(url);
+      if (m) social.openProfileLink(m[1]);
+    }).catch(() => {});
+  }
 })();
 

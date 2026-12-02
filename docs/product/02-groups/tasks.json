@@ -2,19 +2,19 @@
   {
     "id": "S0",
     "title": "Decisions + FCM spike",
-    "status": "todo",
+    "status": "in_progress",
     "detail": "Get answers to plan §10 (API domain, host, login method, Firebase project). Send a test FCM push to a phone in Iran and record whether it arrives with and without VPN.",
     "definitionOfDone": "Decisions written into plan.md §10; spike result noted in §11 R1.",
     "children": [
       {
         "id": "S0.1",
         "title": "Choose API domain + host",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S0.2",
         "title": "Choose login method (device + recovery code vs phone OTP)",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S0.3",
@@ -26,48 +26,48 @@
   {
     "id": "S1",
     "title": "Server skeleton: Node + Postgres, auth, deploy",
-    "status": "todo",
+    "status": "in_progress",
     "detail": "server/ with Fastify + TypeScript + zod, Kysely migrations for the §6 schema, pg-boss, JWT access/refresh tokens, device-key registration, recovery code. Dockerfile + compose (api + postgres 17), HTTPS on the chosen subdomain, nightly pg_dump. GitHub Actions: test + build image for server/** changes.",
     "definitionOfDone": "Vitest suite (auth, migrations) green in CI; GET /v1/health returns 200 over HTTPS from the host; a backup file appears after the nightly job.",
     "children": [
       {
         "id": "S1.1",
         "title": "Project scaffold, config, logging, error format",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S1.2",
         "title": "Migrations: users, groups, group_members, rides, user_trophies, events, challenges, challenge_entries, inbox",
-        "status": "todo"
+        "status": "in_progress"
       },
       {
         "id": "S1.3",
         "title": "Auth: register / refresh / recover; device key + recovery code hashing",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S1.4",
         "title": "Docker + compose + HTTPS + backups on the host",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S1.5",
         "title": "CI workflow for server/ (tests + image)",
-        "status": "todo"
+        "status": "done"
       }
     ]
   },
   {
     "id": "S2",
     "title": "Friends (follow) + groups",
-    "status": "todo",
+    "status": "in_progress",
     "detail": "Handles (unique @handle), follow / unfollow / remove follower / block, friends = mutual follows, public profile + QR + share link /u/<handle>. Groups API as before. App: onboarding with handle, profile sheet with QR, follow by link/QR/handle, Followers/Following/Friends lists, friend profile with their badges, Groups list/page, ridemap://u/<handle> and ridemap://join/<code> deep links.",
     "definitionOfDone": "API tests for follow/block/friends; two sessions can follow each other via a link and appear as friends; group create/join works from the app UI; deep links open the right sheet in the APK.",
     "children": [
       {
         "id": "S2.1",
         "title": "Handles + follow/unfollow/block API + tests",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S2.2",
@@ -77,12 +77,12 @@
       {
         "id": "S2.3",
         "title": "App: onboarding (name, @handle, avatar, recovery code) + api client",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S2.4",
         "title": "App: profile with QR/link, follow by QR/link/handle, follower/following/friends lists, friend profile",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S2.5",
@@ -92,90 +92,90 @@
       {
         "id": "S2.6",
         "title": "Deep links (profile + group invite)",
-        "status": "todo"
+        "status": "in_progress"
       }
     ]
   },
   {
     "id": "S3",
     "title": "Ride sync, badge alerts + celebrations (cheers)",
-    "status": "todo",
+    "status": "in_progress",
     "detail": "Outbox sync of ride summaries + trophies. Badge news fan-out to followers + group members (de-duplicated, only trophies earned after following/joining). /v1/me/pending feeds two open-app modals: (1) friends' new badges with Celebrate / Later (swipe cards, max 5 + \"more\"), (2) \"X and N others celebrated your Y badge\" with Follow back. Cheers are idempotent per user per badge; push only for the first cheer then ≤1/hour per badge; seen-table so a modal never repeats; no modals while recording/measuring; Pause celebrations setting. Badge detail shows cheer count + who.",
     "definitionOfDone": "Phone B follows A; A earns a badge → B opening the app sees the badge modal; Celebrate → A gets a notification and, on opening the app, the \"B celebrated your … badge\" modal; re-opening shows neither modal again; duplicate batches create no duplicates.",
     "children": [
       {
         "id": "S3.1",
         "title": "Outbox + sync in the app",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S3.2",
         "title": "rides:batch + trophies:batch, fair-play flags",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S3.3",
         "title": "Badge fan-out to followers + groups, events/feed, inbox, push job",
-        "status": "todo"
+        "status": "in_progress"
       },
       {
         "id": "S3.4",
         "title": "Cheers API + pending/seen endpoints + throttled notifications",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S3.5",
         "title": "App: friend-badge modal (Celebrate/Later, confetti, swipe cards)",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S3.6",
         "title": "App: celebrated-you modal (avatars, Follow back) + cheers on badge detail",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S3.7",
         "title": "App: feed tab, push registration, inbox → local notification, Pause celebrations setting",
-        "status": "todo"
+        "status": "in_progress"
       }
     ]
   },
   {
     "id": "S3G",
     "title": "Gamified celebrations",
-    "status": "todo",
+    "status": "in_progress",
     "detail": "4 reactions (party/fire/clap/rocket) with matching animation + haptics + optional sound on both sides; Kudos points (+5 give, +10 receive, +10 first-to-cheer within 1 h, daily cap); hold-to-charge Mega celebration (ring charge, 2× Kudos, 3/day); combo counter when cheering several badges in a row; cheer streak 💛 next to the ride streak; Team Spirit trophy family (Cheerleader, Crowd Favourite, Lightning Fan, Hype Squad, Good Friend, Rally) with Gemini badge art, earned server-side and synced into the trophy case; celebrated-you modal as reward (avatars pop in with reactions, Kudos roll-up, progress to next social trophy, Share card 'Celebrated by N friends'); weekly Top Supporters tab with 👑; 'Race me to it' button that starts a friends challenge for the next tier.",
     "definitionOfDone": "Server tests for Kudos rules, caps, first/mega/combo and social trophy thresholds; on two phones a Mega 🚀 cheer animates on both sides, Kudos/combo/First! update, and the 10th cheer given unlocks Cheerleader bronze which followers then see in their Celebrate modal.",
     "children": [
       {
         "id": "S3G.1",
         "title": "Reactions: animations, haptics, sounds (app)",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S3G.2",
         "title": "Kudos ledger + caps + first/mega/combo rules (server) + tests",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S3G.3",
         "title": "Hold-to-charge Mega button + combo counter UI",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S3G.4",
         "title": "Cheer streak (server + profile UI)",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S3G.5",
         "title": "Team Spirit trophies: rules, badge art, sync into trophy case",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S3G.6",
         "title": "Celebrated-you reward modal (avatar pop-in, Kudos roll-up, progress, share card)",
-        "status": "todo"
+        "status": "done"
       },
       {
         "id": "S3G.7",

@@ -13,6 +13,7 @@ export const flameSVG = FLAME;
 function progressText(t, p) {
   const u = FAMILIES[t.family].unit;
   if (p.gate) return `Unlocks at ${t.after} km · ${n1(p.value)} / ${t.after} km`;
+  if (t.family === 'team') return `${Math.round(p.value)} / ${t.threshold.toLocaleString('en-US')} ${t.id.startsWith('goodfriend') ? 'days' : t.id.startsWith('lightning') ? 'firsts' : t.id.startsWith('rally') ? 'combo' : 'celebrations'}`;
   if (t.family === 'special' || t.family === 'weather') return t.id === 'friday-4' ? `${p.value} / ${p.target} Fridays` : 'Not yet';
   return `${unitVal(t.family, p.value)} / ${t.threshold.toLocaleString('en-US')} ${u}`;
 }
@@ -120,7 +121,7 @@ export async function trophyCard(id, res, stats) {
   x.textAlign = 'center'; x.fillStyle = glow;
   x.font = `700 30px ${F}`;
   if ('letterSpacing' in x) x.letterSpacing = '8px';
-  x.fillText('TROPHY UNLOCKED', W / 2, 110);
+  x.fillText(stats.celebratedBy ? `CELEBRATED BY ${stats.celebratedBy} FRIEND${stats.celebratedBy > 1 ? 'S' : ''}` : 'TROPHY UNLOCKED', W / 2, 110);
   if ('letterSpacing' in x) x.letterSpacing = '0px';
   // medal
   const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = badgeURL(id); });
