@@ -1,4 +1,4 @@
-# 02 — Groups, badge alerts and challenges (online features)
+# 02 — Friends, groups, badge celebrations and challenges (online features)
 
 **Status:** Planned (2026-12-02), waiting on decisions in §10
 **Owner:** Hamid · **App:** RideMap (web + Android APK) · **New:** `server/` (Node + Postgres)
@@ -10,6 +10,8 @@ RideMap is a solo app: trophies, streaks and records only motivate one rider. Pe
 ## 2. Goals / non-goals
 
 **Goals**
+- **Friends.** Riders follow each other; mutual follows are friends. Followers are told about your new badges.
+- **Celebrate.** On opening the app you're shown friends' new badges and can **Celebrate 🎉**; they're notified and see who celebrated when they open the app.
 - **Groups.** Any rider can create a group and becomes its **leader**. Friends join with an invite link or code.
 - **Badge alerts.** When a member earns a trophy, every other member is notified automatically and sees it in the group feed.
 - **Compete.** Each group has a leaderboard (this week / this month / all time) by distance, rides, climb and new streets.
@@ -31,6 +33,10 @@ RideMap is a solo app: trophies, streaks and records only motivate one rider. Pe
 | Leader | create a challenge with a goal and a deadline | the group has a shared target |
 | Member | join a challenge with one tap | my rides count toward it automatically |
 | Member | get a notification when a friend earns a badge | I feel the pull to ride too |
+| Rider | follow a friend by link/QR/handle | I hear about their badges |
+| Rider | see a "Sara earned X — celebrate?" modal when I open the app, and tap Celebrate | I can cheer my friend in one tap |
+| Rider | see "Ali celebrated your X badge" when I open the app | I feel noticed and keep riding |
+| Rider | challenge selected friends without a group | quick 1-on-1 or small races |
 | Member | see the group leaderboard | I can compete with friends |
 | Member | see the results after a challenge ends: who finished, how fast, how long it took | it feels like a real race |
 | Leader | remove a member, rename the group, pass leadership on | I can manage the group |
@@ -38,7 +44,7 @@ RideMap is a solo app: trophies, streaks and records only motivate one rider. Pe
 ## 4. Product rules
 
 **Accounts**
-- Riders sign up with a display name and an avatar (emoji or photo). There is no password; the account is tied to the device (§6).
+- Riders sign up with a display name, a unique **@handle** and an avatar (emoji or photo). There is no password; the account is tied to the device (§6).
 - A one-time **recovery code** lets the rider move the account to a new phone. Phone-number login is a later option (§10).
 
 **Groups**
@@ -56,27 +62,76 @@ RideMap is a solo app: trophies, streaks and records only motivate one rider. Pe
 - Metrics: km, rides, ride days, climb (m), new-street km.
 - Rankings are calculated on the server from uploaded ride summaries.
 
-**Challenges**
+**Challenges** — one generic engine, many kinds
 
-| Type (phase) | Goal | Winner / ranking |
+Every challenge is stored as a **rule**: what to measure, how to combine rides, which rides count, and how to rank. New kinds of challenge are new rule presets, with no schema change and usually no new code.
+
+```jsonc
+// challenges.rule (jsonb), validated by a zod schema on the server
+{
+  "metric":   "distance_m" | "moving_s" | "climb_m" | "new_m" | "rides" | "ride_days" | "avg_kmh" | "max_ride_m",
+  "aggregate":"sum" | "count" | "max" | "best_ride" | "streak_days",
+  "target":   20000,                    // optional: a goal makes it a "reach X" race
+  "goal":     "reach_target" | "most" | "best",   // race to target / highest total by deadline / best single value
+  "rank_by":  "finished_at" | "value" | "avg_kmh" | "moving_s",
+  "filters":  { "min_ride_m": 2000, "max_avg_kmh": 45, "hours": [5, 9],   // e.g. "morning rides only"
+                "weekdays": [5], "per_day_cap_m": null },
+  "scoring":  "rank" | "points",        // points = sum of per-ride points (future: mixed challenges)
+  "team":     false                     // future: group total vs. individual
+}
+```
+
+| Preset | Rule (short) | Ranking |
 |---|---|---|
-| `distance_by_date` (v1) | ride X km in total between start and deadline | finishers ordered by the moment they reached X, then non-finishers by km |
-| `rides_by_date` (v1) | ride on N different days | as above |
-| `climb_by_date` (v2) | climb X m in total | as above |
-| `single_ride` (v2) | one ride of at least X km; the best average speed wins | by average speed of the best qualifying ride |
+| Ride 20 km by a date (v1) | sum distance_m, reach_target 20000 | earliest to finish, then most km |
+| Most km this week (v1) | sum distance_m, goal most | highest total |
+| Ride on 10 different days (v1) | count ride_days, reach_target 10 | earliest to finish |
+| Climb 1,000 m (v1) | sum climb_m, reach_target 1000 | earliest to finish |
+| Fastest 10 km ride (v1) | best_ride avg_kmh, with filter min_ride_m 10000 | best average speed |
+| Longest single ride (v1) | max max_ride_m, goal best | longest ride |
+| Explore 5 km of new streets (v2) | sum new_m, reach_target 5000 | earliest to finish |
+| 7-day streak (v2) | streak_days, reach_target 7 | earliest to finish |
+| Early-bird month (v2) | count rides, with filter hours [5, 9] | most rides |
+| Group goal: 500 km together (v2) | sum distance_m, team true | shared progress bar |
 
-- The leader sets the title, type, target, start and end date/time, and an optional description.
-- Members **join** before the deadline. Only rides that **start after the member joined** and inside the window count.
+- **Engine:** one pure function `evaluate(rule, rides, window, joinedAt) → {value, finishedAt, ridingS, distanceM, avgKmh, qualifyingRideIds}`, plus `rank(entries, rule)`. It is shared by the server and Node tests, and covered by a test table per preset.
+- **Creating a challenge:** the leader (or any friend; see Friends) picks a preset, then adjusts the target, dates and filters. An "Advanced" sheet exposes the raw rule fields.
+- Members **join** before the deadline. Only rides that **start after the member joined** and inside the window, and that pass the filters, count.
 - **Result per person:**
   - Status: finished or not finished.
-  - Total km.
-  - Finished at: the time of the ride that crossed the target.
-  - Time to finish: wall-clock time from the challenge start (or the member's join time) to finishing.
-  - Riding time: moving time of the counted rides up to the target.
-  - Average speed: distance divided by riding time.
+  - Value: km, m or rides, depending on the rule.
+  - Finished at.
+  - Time to finish: wall-clock time from the window start (or the member's join time) to finishing.
+  - Riding time and average speed of the counted rides.
   - Rank.
-- **During the challenge:** a live progress board (bar per person), with notifications at 50 %, at finish, and 24 h before the deadline.
-- **After the deadline:** the challenge closes and a results notification is sent ("Challenge finished: Ali 1st 🏆").
+- **During the challenge:** a live progress board, with notifications at 50 %, at finish, and 24 h before the deadline.
+- **After the deadline:** the challenge closes, ranks are frozen and a results notification is sent ("Challenge finished: Ali 1st 🏆").
+- Challenges can belong to a **group** or be a direct **friends challenge**: you invite selected friends, and there's no group needed.
+
+**Friends and following**
+- Riders **follow** each other, Instagram-style. Following is one-way: if A follows B, A is told about B's badges. When both follow each other, they're **friends**. Friends can be invited to friends challenges and appear in a "Friends" leaderboard.
+- **How to follow someone:**
+  - their profile link or QR code (`/u/<handle>`),
+  - their handle,
+  - a group member list,
+  - a "Follow back" button in notifications.
+- **Following needs approval?** v1: no, follows are open and the user can remove followers. A "private account: approve followers" toggle is planned for v2.
+- **Badge news goes to followers + group members**, de-duplicated so nobody gets the same badge twice.
+
+**Celebrate a friend's badge (cheers)**
+1. **When you open the app:** if someone you follow earned a badge since your last visit, a modal appears. It shows the big badge art with the shine and "**Sara** earned **Half Century** 🏅 — 2 h ago", with two buttons: **Celebrate 🎉** and **Later**.
+   - Several new badges become one modal with a swipeable card per badge, up to 5, then "+3 more" which opens the feed.
+2. **Celebrate:** confetti plays on your screen. The server records a `cheer` (one per user per badge) and notifies Sara: "🎉 **Ali** celebrated your **Half Century** badge".
+   - **Later** keeps it in the feed, where you can still cheer.
+   - A badge you've seen in the modal is never shown in a modal again.
+3. **When Sara opens the app:** a modal shows her badge with the avatars of the people who celebrated: "**Ali** and **2 others** celebrated your **Half Century** 🎉". It has a "Say thanks 👋" button (optional, v2) and a "Follow back" button when Ali isn't followed.
+   - Cheers are batched per badge, so ten friends make one modal, not ten.
+   - Push notifications only fire for the first cheer, then at most once per hour per badge.
+4. **Badge detail:** the badge page in Awards shows the cheers count and who cheered.
+5. **Modal rules:**
+   - Never during recording or measuring.
+   - At most one modal per app open, celebrations-for-you first, then friends' badges.
+   - Respect "Pause celebrations" in settings.
 
 ## 5. Architecture
 
@@ -106,8 +161,10 @@ Android app / web (existing)            server/ (new)
 ## 6. Data model (Postgres)
 
 ```sql
-users          (id uuid pk, display_name text, avatar text, device_key_hash text, recovery_hash text,
-                fcm_token text, created_at, last_seen_at)
+users          (id uuid pk, handle citext unique, display_name text, avatar text, device_key_hash text,
+                recovery_hash text, fcm_token text, celebrations_paused bool, created_at, last_seen_at)
+follows        (follower_id → users, followee_id → users, created_at, pk(follower_id, followee_id))
+               -- friends = mutual rows; view `friends(a,b)`
 groups         (id uuid pk, name text, invite_code text unique, leader_id uuid → users, created_at)
 group_members  (group_id, user_id, role text check in ('leader','member'), joined_at, pk(group_id,user_id))
 rides          (id text pk  -- app's ride id, user_id, start_at, end_at, distance_m int, moving_s int,
@@ -115,21 +172,29 @@ rides          (id text pk  -- app's ride id, user_id, start_at, end_at, distanc
 user_trophies  (user_id, trophy_id text, earned_at, ride_id, pk(user_id,trophy_id))
 events         (id bigserial, group_id, user_id, kind text  -- badge|joined|challenge_*|ride
                 , payload jsonb, created_at)                    -- the group feed
-challenges     (id uuid pk, group_id, created_by, type text, title text, description text,
-                target numeric, starts_at, ends_at, status text  -- open|closed|cancelled
-                , created_at)
-challenge_entries (challenge_id, user_id, joined_at, progress numeric, finished_at timestamptz,
-                riding_s int, distance_m int, avg_kmh real, rank int, pk(challenge_id,user_id))
+challenges     (id uuid pk, group_id uuid null  -- null = friends challenge
+                , created_by, preset text, rule jsonb  -- generic rule, see §4
+                , title text, description text, starts_at, ends_at,
+                status text  -- open|closed|cancelled
+                , rule_version int, created_at)
+challenge_invites (challenge_id, user_id)                       -- friends challenges only
+challenge_entries (challenge_id, user_id, joined_at, value numeric, finished_at timestamptz,
+                riding_s int, distance_m int, avg_kmh real, rank int, ride_ids text[],
+                pk(challenge_id,user_id))
+cheers         (trophy_owner_id, trophy_id, from_user_id, created_at,
+                pk(trophy_owner_id, trophy_id, from_user_id))
+seen           (user_id, kind text, ref text, seen_at, pk(user_id, kind, ref))  -- which modals were shown
 inbox          (id bigserial, user_id, event_id, read_at)      -- per-user notifications
 ```
 
 - Leaderboards are SQL aggregates over `rides` filtered by membership and period. Add a materialized view only if they get slow.
-- Challenge progress is recomputed for each entry when a ride is uploaded. `finished_at` is set once, by walking that user's counted rides in time order.
+- Challenge progress is recomputed for each entry with the shared `evaluate(rule, …)` engine (`shared/challenge-engine.ts`, also bundled into the app for an instant local preview) when a ride is uploaded. `finished_at` is set once, by walking that user's counted rides in time order.
 
 ## 7. Privacy and fair play
 
 - Only summaries are uploaded: start/end time, distance, moving time, average speed, climb, new-street metres. **No GPS track** by default.
 - A later opt-in "share route with group" may upload a simplified line with the first and last 200 m cut off.
+- Followers see your name, avatar and badges. Friends can also see ride summaries on the friends leaderboard. Users can remove followers and block users (blocked = no follow, no notifications, hidden in groups' feeds).
 - Group members can see each other's display name, avatar, ride summaries, trophies and challenge results. Nothing is public outside the group.
 - **Sanity checks on upload:**
   - Average speed must be at most 45 km/h; above that the ride is flagged and doesn't count for challenges.
@@ -146,6 +211,13 @@ POST   /v1/auth/refresh | /recover
 PATCH  /v1/me                        {displayName, avatar, fcmToken}
 POST   /v1/rides:batch               [{id,startAt,endAt,distanceM,movingS,climbM,newM}]   (idempotent)
 POST   /v1/trophies:batch            [{trophyId, earnedAt, rideId}]       → creates badge events
+GET    /v1/users/:handle             (public profile: name, avatar, badge count, follow state)
+POST   /v1/follows/:userId | DELETE /v1/follows/:userId | DELETE /v1/followers/:userId | POST /v1/blocks/:userId
+GET    /v1/me/following | /v1/me/followers | /v1/me/friends
+GET    /v1/me/pending                → {badgesFromFollowing:[…unseen], cheersForMe:[…grouped by badge]}  (drives the open-app modals)
+POST   /v1/seen                      [{kind:'badge'|'cheers', ref}]
+POST   /v1/cheers                    {ownerId, trophyId}                  (idempotent) → notifies owner
+GET    /v1/trophies/:ownerId/:trophyId/cheers
 POST   /v1/groups                    {name}                               → group (caller = leader)
 POST   /v1/groups/join               {code}
 GET    /v1/groups | /v1/groups/:id  (members, my role)
@@ -153,7 +225,9 @@ PATCH  /v1/groups/:id                {name} | POST :id/invite:reset | POST :id/l
 DELETE /v1/groups/:id/members/:userId   (leader kicks / member leaves)
 GET    /v1/groups/:id/feed?before=
 GET    /v1/groups/:id/leaderboard?period=week|month|all&metric=km|rides|days|climb|new
-POST   /v1/groups/:id/challenges     {type,title,target,startsAt,endsAt,description}
+GET    /v1/challenge-presets         (list of presets with default rules)
+POST   /v1/groups/:id/challenges     {preset|rule, title, startsAt, endsAt, description}
+POST   /v1/challenges                {preset|rule, title, startsAt, endsAt, inviteUserIds:[…]}   (friends challenge)
 GET    /v1/groups/:id/challenges?status=open|closed
 POST   /v1/challenges/:id/join | DELETE /v1/challenges/:id/join
 GET    /v1/challenges/:id            (entries with progress / results)
@@ -162,6 +236,15 @@ GET    /v1/inbox?since=              | POST /v1/inbox:read
 
 ## 9. App changes
 
+- **Open-app modals** (glass sheet, badge art with shine and confetti):
+  - "Friends' new badges" with **Celebrate 🎉** / **Later**.
+  - "Your friends celebrated you" with the avatars of the people who cheered and a **Follow back** button.
+  - These are driven by `/v1/me/pending`, and never appear while recording or measuring.
+- **Friends:**
+  - Your profile shows the @handle, a QR code and a share link.
+  - Follow by QR, link or handle.
+  - Followers / Following / Friends lists.
+  - Friend profile with their badges and a Follow/Unfollow button.
 - **Activity → new "Groups" section:** a list of groups with unread dots, and buttons to create or join a group.
 - **Group page:**
   - Header with name, members and invite/share.
@@ -199,14 +282,24 @@ GET    /v1/inbox?since=              | POST /v1/inbox:read
    - Fastify, Postgres, migrations, auth, tests.
    - Docker deploy to the chosen host with HTTPS.
    - CI for `server/`.
-3. **S2 Groups:** create, join and leave; leader actions; Groups UI and deep links.
-4. **S3 Sync and badge alerts:** outbox; rides and trophies upload; feed; inbox plus push fan-out.
+3. **S2 Friends and groups:**
+   - Handles, follow/unfollow/block, and a profile with QR code.
+   - Groups: create, join, leave and leader actions.
+   - Deep links.
+4. **S3 Sync, badge alerts and celebrations:**
+   - Outbox; rides and trophies upload.
+   - Badge news to followers and groups, de-duplicated.
+   - Open-app modals: Celebrate and Celebrated-you.
+   - Cheers.
+   - Inbox plus push fan-out.
 5. **S4 Leaderboard:** periods and metrics, plus the UI.
-6. **S5 Challenges:**
+6. **S5 Challenges (generic rule engine):**
+   - Presets.
+   - Group and friends challenges.
    - Create and join.
    - Live progress recompute.
    - Reminders, close job, results and podium UI.
    - Celebration hook.
 7. **S6 Hardening:** fair-play flags, delete account, backups, load test with 50-member groups, ship.
 
-**Definition of done for the feature:** two real phones in one group. A ride on phone A earns a badge, and phone B gets the notification. A 20 km challenge with both phones shows live progress, closes at the deadline, and shows correct per-person results (finish time, riding time, average speed).
+**Definition of done for the feature:** two real phones, B following A. A earns a badge. B opens the app, sees the modal and taps Celebrate. A gets the notification, and on opening the app sees "B celebrated your … badge". Then, with both phones in one group: A ride on phone A earns a badge, and phone B gets the notification. A 20 km challenge with both phones shows live progress, closes at the deadline, and shows correct per-person results (finish time, riding time, average speed).
