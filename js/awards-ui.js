@@ -1,6 +1,6 @@
 // Trophy UI: Activity sections, trophy case, detail, share card, ride-end celebration.
 import { TROPHIES, TROPHY_BY_ID, FAMILIES, trophyProgress } from './awards.js';
-import { medalSVG, RIBBONS, TIER_NAMES } from './medals.js';
+import { medalSVG, badgeURL, RIBBONS, TIER_NAMES } from './medals.js';
 import { ringsSVG, RING_COLORS } from './activity.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -86,12 +86,6 @@ export function trophyDetailHTML(id, res) {
 }
 
 // ---------- share card (1080×1350 PNG) ----------
-const svgImage = (svg) => new Promise((resolve, reject) => {
-  const img = new Image();
-  img.onload = () => resolve(img);
-  img.onerror = reject;
-  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-});
 
 function wrap(ctx, text, maxW) {
   const words = text.split(' '), lines = [];
@@ -129,9 +123,9 @@ export async function trophyCard(id, res, stats) {
   x.fillText('TROPHY UNLOCKED', W / 2, 110);
   if ('letterSpacing' in x) x.letterSpacing = '0px';
   // medal
-  const img = await svgImage(medalSVG(id, { size: 500 }));
+  const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = badgeURL(id); });
   x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 40; x.shadowOffsetY = 18;
-  x.drawImage(img, W / 2 - 250, 170, 500, 550);
+  x.drawImage(img, W / 2 - 280, 160, 560, 560);
   x.shadowColor = 'transparent';
   // name + description
   x.fillStyle = '#fff'; x.font = `800 88px ${F}`;

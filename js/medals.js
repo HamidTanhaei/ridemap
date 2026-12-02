@@ -43,8 +43,17 @@ const EMBLEM_FOR = {
 let uid = 0;
 const fmtNum = (v) => v.toLocaleString('en-US');
 
-// medalSVG(trophyId, {locked, size})
+// Painted badge images (AI-generated, transparent webp) — one per trophy in badges/<id>.webp.
+export const badgeURL = (id) => `badges/${id}.webp`;
+
+// medal(trophyId, {locked, size}): the painted badge (locked = grey + dim via CSS)
 export function medalSVG(id, { locked = false, size = 96 } = {}) {
+  const t = TROPHY_BY_ID[id];
+  return `<img class="medal badge${locked ? ' locked' : ''}" src="${badgeURL(id)}" width="${size}" height="${size}" alt="${t.name}" loading="lazy" decoding="async">`;
+}
+
+// vector fallback (kept for reference / offline art)
+export function medalVector(id, { locked = false, size = 96 } = {}) {
   const t = TROPHY_BY_ID[id];
   const m = METALS[locked ? 'locked' : t.tier];
   const rib = locked ? ['#3a3a3e', '#2a2a2e'] : RIBBONS[t.family];

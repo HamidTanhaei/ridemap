@@ -418,3 +418,5 @@ body.covered .rain { visibility: hidden; }
 .tr-series-row { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
 .tr-series-row .aw-mini { width: 74px; }
 .tr-series-row .aw-mini.current span { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.medal.badge { object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)); }
+.medal.badge.locked { filter: grayscale(1) brightness(.42) contrast(1.1); opacity: .85; }
