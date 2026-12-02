@@ -881,7 +881,8 @@ const measure = createMeasure(map, {
     $('measure-climb').classList.toggle('hidden', count < 2);
     $('measure-climb').innerHTML = loading ? '<span class="muted">Loading heights…</span>'
       : `<span class="up">↑ ${Math.round(up)} m</span><span class="down">↓ ${Math.round(down)} m</span>`;
-    $('measure-profile').innerHTML = profileSVG(profile);
+    // chart spans the full card width
+    $('measure-profile').innerHTML = profileSVG(profile, Math.max(190, ($('measure-hud').clientWidth || 366) - 36), 64);
     $('measure-scale').classList.toggle('hidden', !profile);
     $('measure-hint').textContent = count === 0 ? 'Tap the map to add points'
       : count === 1 ? 'Tap again to measure a line' : `${count} points · drag to adjust, tap a point to remove`;

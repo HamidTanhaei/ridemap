@@ -522,3 +522,6 @@ body.recording .fab-col { bottom: calc(196px + var(--safe-b)); }
 .measure-tools button { width: 50px; height: 50px; font-size: 20px; }
 .measure-tools button.hidden { display: none; }
 .measure-hud .measure-total { margin-right: 0; }
+/* measure card: full width */
+.measure-hud .measure-total { flex: 1; min-width: 0; }
+.measure-profile { width: 100%; }
