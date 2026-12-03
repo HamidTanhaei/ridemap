@@ -3,7 +3,7 @@ import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import {
-  REACTIONS, MEGAS_PER_DAY, FIRST_WINDOW_MS, tehranDay, giveKudos, receiveKudos, capKudos, nextStreak,
+  REACTIONS, MEGAS_PER_DAY, FIRST_WINDOW_MS, tehranDay, prevDay, giveKudos, receiveKudos, capKudos, nextStreak,
   socialEarned, socialProgress,
 } from './social.js';
 
@@ -222,10 +222,49 @@ ${u ? `<a href="ridemap://u/${esc(u.handle)}" style="display:inline-block;margin
     return { blocked: false };
   });
 
+  // per-person activity for friend lists: km this week, last ride, riding streak (days), latest badge
+  const peopleStats = async (ids) => {
+    const out = new Map(ids.map((id) => [id, { kmWeek: 0, lastRideAt: null, streak: 0, lastTrophy: null }]));
+    if (!ids.length) return out;
+    const since = new Date(now() - 60 * 86400_000).toISOString();
+    const rides = await q(`select user_id, end_at, distance_m from rides where user_id = any($1::uuid[]) and end_at > $2 and not flagged`, [ids, since]);
+    const days = new Map();
+    for (const r of rides) {
+      const s = out.get(r.user_id), t = new Date(r.end_at).getTime();
+      if (now() - t <= 7 * 86400_000) s.kmWeek += r.distance_m / 1000;
+      if (!s.lastRideAt || t > new Date(s.lastRideAt).getTime()) s.lastRideAt = new Date(t).toISOString();
+      if (r.distance_m >= 1000) { if (!days.has(r.user_id)) days.set(r.user_id, new Set()); days.get(r.user_id).add(tehranDay(t)); }
+    }
+    const today = tehranDay(now());
+    for (const [id, set] of days) {
+      let d = set.has(today) ? today : prevDay(today), n = 0;
+      while (set.has(d)) { n++; d = prevDay(d); }
+      out.get(id).streak = n;
+    }
+    const trophies = await q(`select distinct on (user_id) user_id, trophy_id, earned_at from user_trophies
+      where user_id = any($1::uuid[]) order by user_id, earned_at desc`, [ids]);
+    for (const t of trophies) out.get(t.user_id).lastTrophy = { id: t.trophy_id, at: t.earned_at };
+    for (const s of out.values()) s.kmWeek = Math.round(s.kmWeek * 10) / 10;
+    return out;
+  };
   const listPeople = (sql) => async (req) => {
     const rows = await q(sql, [req.uid]);
-    return { users: rows.map((u) => ({ ...publicUser(u), isFollowing: u.is_following, followsMe: u.follows_me })) };
+    const stats = await peopleStats(rows.map((u) => u.id));
+    return { users: rows.map((u) => ({ ...publicUser(u), isFollowing: u.is_following, followsMe: u.follows_me, ...stats.get(u.id) })) };
   };
+  // "Nudge" a friend who hasn't ridden lately: one per person per Tehran day
+  app.post('/v1/nudges/:userId', { onRequest: auth }, async (req) => {
+    const id = userParam(req);
+    if (id === req.uid) throw bad('self');
+    if (await blockedEitherWay(req.uid, id)) throw bad('blocked');
+    if (!(await one('select 1 from users where id=$1', [id]))) { const e = new Error('not found'); e.statusCode = 404; throw e; }
+    const day = tehranDay(now());
+    const dup = await one(`select 1 from inbox where user_id=$1 and kind='nudge' and payload->'from'->>'id' = $2 and payload->>'day' = $3`, [id, req.uid, day]);
+    if (dup) return { nudged: false, already: true };
+    const me = await one('select * from users where id=$1', [req.uid]);
+    await q('insert into inbox (user_id, kind, payload, created_at) values ($1,$2,$3,$4)', [id, 'nudge', JSON.stringify({ from: publicUser(me), day }), ts()]);
+    return { nudged: true };
+  });
   app.get('/v1/me/following', { onRequest: auth }, listPeople(`select u.*, true is_following,
       exists(select 1 from follows b where b.follower_id=u.id and b.followee_id=$1) follows_me
     from follows f join users u on u.id=f.followee_id where f.follower_id=$1 order by u.display_name`));

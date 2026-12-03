@@ -698,6 +698,9 @@ function renderRideList() {
   const days = dailyStats(rides, segments);
   const isHome = sheetView === 'home';
   $('btn-back').classList.toggle('hidden', isHome);
+  const isSocial = social.isSocialView(sheetView);
+  $('sheet').classList.toggle('kd-skin', isSocial);
+  if (!isSocial) social.leaveSocial();
   const aw = awardsNow();
   if (sheetView === 'awards') {
     $('sheet-title').textContent = 'Awards';

@@ -5,8 +5,13 @@ const COLORS = {
   fire: ['#ffd60a', '#ff9f0a', '#ff6b00', '#ff3b30', '#fff3b0'],
   clap: ['#ffd60a', '#ffffff', '#ffcc80'],
   rocket: ['#ffffff', '#ffd60a', '#ff9f0a', '#00e0ff'],
+  power: ['#FFEA7A', '#FFC21A', '#ffffff', '#7FE8FF'],
+  trophy: ['#FFD27A', '#F2A93B', '#7FE8FF', '#ffffff', '#C6F432'],
+  love: ['#FF9BBA', '#FF4F7E', '#ffffff', '#E37BFF'],
 };
-export const REACTION_EMOJI = { party: '🎉', fire: '🔥', clap: '👏', rocket: '🚀' };
+// the redesigned picker's reactions reuse the effects: power = rocket launch, trophy = confetti, love = hearts
+const EFFECT = { power: 'rocket', trophy: 'party', love: 'love' };
+export const REACTION_EMOJI = { party: '🎉', fire: '🔥', clap: '👏', rocket: '🚀', power: '⚡', trophy: '🏆', love: '❤️' };
 
 let canvas, ctx, parts = [], raf = null;
 function ensureCanvas() {
@@ -29,7 +34,10 @@ function loop() {
     ctx.globalAlpha = Math.max(0, Math.min(1, p.life / p.fade));
     ctx.fillStyle = p.c;
     if (p.shape === 'dot') { ctx.beginPath(); ctx.arc(p.x, p.y, p.s * (p.grow ? 1 + (1 - p.life / p.max) * 1.5 : 1), 0, 7); ctx.fill(); }
-    else if (p.shape === 'emoji') { ctx.font = `${p.s}px system-ui`; ctx.fillText(p.e, p.x, p.y); }
+    else if (p.shape === 'heart') {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); const h = p.s;
+      ctx.beginPath(); ctx.moveTo(0, h * 0.35); ctx.bezierCurveTo(-h, -h * 0.3, -h * 0.4, -h, 0, -h * 0.4); ctx.bezierCurveTo(h * 0.4, -h, h, -h * 0.3, 0, h * 0.35); ctx.fill(); ctx.restore();
+    } else if (p.shape === 'emoji') { ctx.font = `${p.s}px system-ui`; ctx.fillText(p.e, p.x, p.y); }
     else { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.66); ctx.restore(); }
   }
   ctx.globalAlpha = 1;
@@ -43,6 +51,7 @@ export function playReaction(reaction, el, { mega = false } = {}) {
   const b = el?.getBoundingClientRect() || { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
   const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
   const k = mega ? 2.2 : 1, cols = COLORS[reaction] || COLORS.party;
+  reaction = EFFECT[reaction] || reaction;
   const pick = () => cols[(Math.random() * cols.length) | 0];
   if (reaction === 'party') {
     for (let i = 0; i < 120 * k; i++) {
@@ -63,6 +72,12 @@ export function playReaction(reaction, el, { mega = false } = {}) {
     for (let i = 0; i < 60 * k; i++) {
       const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 8;
       add({ shape: 'dot', x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 0, s: 2 + Math.random() * 2, c: pick(), life: 40, fade: 20 });
+    }
+  } else if (reaction === 'love') {
+    for (let i = 0; i < (mega ? 3 : 1); i++) setTimeout(() => ripple(cx, cy, b.width), i * 200);
+    for (let i = 0; i < 40 * k; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4, v = 4 + Math.random() * 9;
+      add({ shape: 'heart', x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 0.08, drag: 0.975, s: 8 + Math.random() * 10, c: pick(), vr: (Math.random() - 0.5) * 0.08, life: 80 + Math.random() * 30, fade: 25 });
     }
   } else if (reaction === 'rocket') {
     if (el) {

@@ -6,13 +6,59 @@ import { medalSVG, badgeURL, RIBBONS, TIER_NAMES } from './medals.js';
 import { playReaction, rollUp, REACTION_EMOJI } from './fx.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const AVATARS = ['🚲', '🚴', '🚵', '🦊', '🐯', '🦁', '🐼', '🐸', '🦄', '🐺', '🦅', '⚡', '🔥', '🌙', '🌵', '🍉'];
 const ago = (t) => {
   const s = (Date.now() - new Date(t).getTime()) / 1000;
   return s < 90 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`;
 };
 const trophyName = (id) => TROPHY_BY_ID[id]?.name || id;
-const av = (u, size = 44) => `<span class="av" style="--s:${size}px">${esc(u?.avatar || '🚲')}</span>`;
+const fmtKm = (km) => (Math.round(km * 10) / 10).toFixed(1);
+
+// ---------- icons (24×24) ----------
+const P = {
+  fire: 'M12 2c1 3.6 5.5 5.8 5.5 10.6A5.5 5.5 0 0 1 6.5 13c0-2.2 1-3.8 2.2-4.9 0 2.1 1 3.2 2.1 3.2 0-3.2-1-5.6 1.2-9.3z',
+  power: 'M13 2 4 14h7l-1 8 9-12h-7l1-8z',
+  trophy: 'M7 3h10v6a5 5 0 0 1-10 0V3zM5 5h2v4a3 3 0 0 1-3-3V5h1zM17 5h2v1a3 3 0 0 1-3 3V5h1zM11 14h2v3h3v4H8v-4h3z',
+  love: 'M12 21s-8-4.9-8-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8C20 16.1 12 21 12 21z',
+  sparkle: 'M12 2l2 5.5L19.5 9.5 14 11.5 12 17l-2-5.5L4.5 9.5 10 7.5zM19 14l1 2.6 2.6 1-2.6 1L19 21.2l-1-2.6-2.6-1 2.6-1z',
+  popper: 'M3.5 21 8.6 6.8l8.6 8.6L3.5 21zM14 2.5c.8 1.8.4 3.4-1 4.4l-1-1c.8-.6 1-1.4.5-2.6l1.5-.8zM21.5 10c-1.8-.8-3.4-.4-4.4 1l1 1c.6-.8 1.4-1 2.6-.5l.8-1.5zM18 2l1 2.4 2.4 1-2.4 1L18 8.8l-1-2.4-2.4-1 2.4-1z',
+  key: 'M8 3a5 5 0 0 1 4.6 7H22v4h-2v3h-3v-3h-2v3h-3v-3.4A5 5 0 1 1 8 3zm0 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  people: 'M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM1.5 21c0-4.2 3.3-6.5 7.5-6.5s7.5 2.3 7.5 6.5zM16 4.2a4 4 0 0 1 0 7.6c3.6.6 6.5 2.9 6.5 9.2h-4.2',
+};
+const S = {  // stroked
+  close: ['M6 6l12 12M18 6 6 18', 2.6], check: ['M5 12.5l4.5 4.5L19 7.5', 3.2], share: ['M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v13M7 8l5-5 5 5', 2.8],
+  follow: ['M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6', 2.8], copy: ['M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM5 15V5a2 2 0 0 1 2-2h8', 2.6],
+  link: ['M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1', 2.8], search: ['M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-3.5-3.5', 2.6],
+  bike: ['M6 13.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM18 13.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM6 17l4-8h5l3 8M10 9h-2M15 9l1-3h2', 3],
+  bell: ['M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4', 2.8], lock: ['M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V8a4 4 0 0 1 8 0v3', 2.4],
+  qr: ['M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 18v3', 2.2],
+};
+const ic = (name, size = 20, extra = '') => P[name]
+  ? `<svg class="kd-ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" ${extra} aria-hidden="true"><path d="${P[name]}"/></svg>`
+  : `<svg class="kd-ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${S[name][1]}" stroke-linecap="round" stroke-linejoin="round" ${extra} aria-hidden="true"><path d="${S[name][0]}"/></svg>`;
+
+// the four reactions in the picker (server also accepts the older party/clap/rocket)
+const REACTS = ['fire', 'power', 'trophy', 'love'];
+const REACT_LABEL = { fire: 'Fire', power: 'Power', trophy: 'Trophy', love: 'Love', party: 'Party', clap: 'Clap', rocket: 'Rocket' };
+const reactIcon = (r, size) => ic(REACTS.includes(r) ? r : r === 'rocket' ? 'power' : r === 'clap' ? 'love' : 'trophy', size, r === 'power' ? 'stroke="#B98400" stroke-width="1" stroke-linejoin="round"' : '');
+const reactCoin = (r) => ({ fire: 'fire', power: 'gold', trophy: 'cyan', love: 'love', rocket: 'gold', clap: 'love', party: 'cyan' })[r] || 'fire';
+
+// ---------- avatars: initial on a candy gradient. avatar = "c<N>" picks a colour; old emoji avatars fall back to a hashed colour ----------
+const AV_COLORS = [
+  ['#FFD27A', '#F2A93B'], ['#FFA25C', '#F0641E'], ['#7DB6FF', '#2F6BFF'], ['#E4FF7A', '#9ED100', '#3B5C00'], ['#E37BFF', '#B23DE0'],
+  ['#FFB3CB', '#F0588A'], ['#7FE8FF', '#22B5E8', '#06324A'], ['#F0C36A', '#B8862A'], ['#FFFFFF', '#C9CED8', '#2A2E38'], ['#B4C0D2', '#6E7D94'],
+];
+const hash = (s) => [...String(s || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const avColor = (u) => { const m = /^c(\d)$/.exec(u?.avatar || ''); return AV_COLORS[m ? +m[1] : hash(u?.handle || u?.displayName) % AV_COLORS.length]; };
+const initial = (u) => esc([...(u?.displayName || u?.handle || '?').trim()][0]?.toUpperCase() || '?');
+function av(u, size = 44, { online = false } = {}) {
+  const [a1, a2, at] = avColor(u);
+  return `<span class="av${at ? ' dark' : ''}" style="--s:${size}px;--a1:${a1};--a2:${a2};--at:${at || '#fff'}">${initial(u)}${online ? '<i class="online" aria-label="Riding now"></i>' : ''}</span>`;
+}
+const ringAv = (u, size) => `<span class="av-ring" style="width:${size}px;height:${size}px">${av(u, size - 8)}</span>`;
+const pillAv = (u) => { const [a1, a2] = avColor(u); return `<span class="av dark" style="--s:32px;--a1:${a1};--a2:${a2};--at:rgba(0,0,0,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.6);font-family:var(--kd-body);font-weight:900;font-size:15px">${initial(u)}</span>`; };
+const tierOf = (id) => TROPHY_BY_ID[id]?.tier || 'gold';
+const RAYS = { gold: ['rgba(255,214,102,.28)', 'rgba(255,190,70,.55)'], silver: ['rgba(220,230,245,.25)', 'rgba(200,215,235,.45)'], bronze: ['rgba(255,170,110,.26)', 'rgba(230,130,60,.5)'],
+  platinum: ['rgba(140,230,255,.26)', 'rgba(91,211,240,.5)'], special: ['rgba(232,80,220,.3)', 'rgba(227,123,255,.5)'] };
 
 let host = null;            // callbacks from app.js
 let me = null;              // last /v1/me
@@ -21,6 +67,7 @@ let lastPendingCheck = 0;
 
 export function initSocial(h) {
   host = h;
+  document.getElementById('btn-sheet-extra')?.addEventListener('click', (e) => { if (extraAct) onSocialClick(e.currentTarget); });
   if (signedIn()) refreshMe();
   addEventListener('online', () => flush());
   setInterval(() => { if (document.visibilityState === 'visible') pollInbox(); }, 60_000);
@@ -49,45 +96,67 @@ export function onAwardsChanged(awards) { if (signedIn()) { queueTrophies(awards
 // ---------- Activity home card ----------
 export function socialHomeHTML() {
   if (!signedIn()) {
-    return `<h3 class="act-h">Friends</h3><div class="soc-cta">
-      <div class="soc-cta-art">🎉🚴🏆</div>
-      <b>Ride with friends</b><span>Follow friends, celebrate their badges, earn Kudos and compete.</span>
-      <button class="soc-btn primary" data-act="soc-setup">Create your profile</button>
-      <button class="act-link" data-act="soc-recover">I already have a profile</button></div>`;
+    const demo = [{ displayName: 'S', avatar: 'c0' }, { displayName: 'A', avatar: 'c2' }, { displayName: 'M', avatar: 'c4' }, { displayName: 'R', avatar: 'c1' }];
+    return `<h3 class="act-h">Friends</h3><div class="kd-home cta">
+      <div class="kd-home-stack">${demo.map((u) => av(u, 44)).join('')}</div>
+      <b class="kd-h2">Ride with friends</b><p>Follow friends, celebrate their badges, earn Kudos and compete.</p>
+      <button class="kd-btn lime md" data-act="soc-setup" style="width:100%">CREATE YOUR PROFILE</button>
+      <button class="kd-link" data-act="soc-recover">I already have a profile</button></div>`;
   }
   const a = account(), s = me?.social;
-  return `<h3 class="act-h">Friends</h3><button class="soc-me" data-act="soc-me">
-    ${av(a, 52)}<div class="soc-me-main"><b>${esc(a.displayName)}</b><span>@${esc(a.handle)}</span></div>
-    <div class="soc-me-stats"><div><b>${s ? s.kudos.toLocaleString('en-US') : '–'}</b><span>Kudos</span></div>
-      <div><b>${s?.cheerStreak ? '💛 ' + s.cheerStreak : '–'}</b><span>Cheer streak</span></div>
-      <div><b>${me ? me.followers : '–'}</b><span>Followers</span></div></div></button>`;
+  return `<h3 class="act-h">Friends</h3><button class="kd-home" data-act="soc-me">
+    <div class="kd-prof">${ringAv(a, 58)}<div class="kd-prof-name"><b>${esc(a.displayName)}</b><span>@${esc(a.handle)}</span></div></div>
+    ${tilesHTML([['k', 'K', s ? s.kudos.toLocaleString('en-US') : '–', 'Kudos'], ['fire', ic('fire', 15), s ? s.cheerStreak : '–', 'Cheer streak'],
+      ['cyan', ic('people', 15), me ? me.followers : '–', 'Followers'], ['purple', ic('bike', 15), me ? me.following : '–', 'Following']])}</button>`;
 }
+const tilesHTML = (tiles) => `<div class="kd-tiles">${tiles.map(([c, i, v, l]) => `<div class="kd-tile"><span class="kd-coin ${c}">${i}</span><b>${v}</b><span>${l}</span></div>`).join('')}</div>`;
 
 // ---------- views inside the Activity sheet ----------
 export const isSocialView = (v) => v.startsWith('social:');
+let tab = 'friends';           // friends list segment
+let extraAct = null;           // header button action
+
+function setExtra(icon, act) {
+  const b = document.getElementById('btn-sheet-extra');
+  if (!b) return;
+  extraAct = act;
+  if (act) b.dataset.act = act; else delete b.dataset.act;
+  b.classList.toggle('on', !!act);
+  b.innerHTML = act ? ic(icon, 20) : '';
+}
+export function leaveSocial() { setExtra(null, null); }
 
 export async function renderSocialView(el, v, setTitle) {
   const [, kind, arg] = v.match(/^social:([a-z]+):?(.*)$/) || [];
+  setExtra(null, null);
   if (kind === 'setup') { setTitle('Your profile'); el.innerHTML = setupHTML(); return wireSetup(el); }
   if (kind === 'recover') { setTitle('Restore profile'); el.innerHTML = recoverHTML(); return; }
   if (kind === 'code') { setTitle('Save your code'); el.innerHTML = codeHTML(arg); return; }
   el.innerHTML = '<div class="soc-loading"><i></i></div>';
   try {
-    if (kind === 'me') { setTitle('Friends'); await refreshMe(); el.innerHTML = await meHTML(); drawQR(el); }
+    if (kind === 'me') { setTitle('Friends'); el.innerHTML = await friendsHTML(); drawQR(el); }
+    else if (kind === 'qr') { setTitle('My profile'); await refreshMe(); el.innerHTML = myProfileHTML(); drawQR(el); }
     else if (kind === 'user') { const p = await api('GET', `/v1/users/${encodeURIComponent(arg)}`); setTitle(''); el.innerHTML = userHTML(p); }
   } catch (e) {
-    el.innerHTML = `<div class="empty">${e.status === 404 ? 'User not found.' : `Couldn’t reach RideMap online.<br><small>${esc(e.message)}</small>`}</div>`;
+    el.innerHTML = `<div class="kd-err">${e.status === 404 ? 'User not found.' : `Couldn’t reach RideMap online.<br><small>${esc(e.message)}</small>`}</div>`;
   }
 }
 
+function avPicker(sel, name) {
+  return AV_COLORS.map((_, i) => `<button class="${i === sel ? 'on' : ''}" data-av="c${i}" aria-label="Colour ${i + 1}">${av({ displayName: name || '?', avatar: `c${i}` }, 46)}</button>`).join('');
+}
 function setupHTML() {
-  return `<div class="soc-form">
-    <div class="soc-av-pick">${AVATARS.map((e, i) => `<button class="${i === 0 ? 'on' : ''}" data-av="${e}">${e}</button>`).join('')}</div>
-    <label>Name<input id="soc-name" maxlength="40" placeholder="Your name" autocomplete="name"></label>
-    <label>Username<div class="soc-handle"><span>@</span><input id="soc-handle" maxlength="20" placeholder="username" autocapitalize="none" autocomplete="off" spellcheck="false"></div>
-      <small id="soc-handle-msg">Letters, numbers, _ and . (3–20)</small></label>
-    <button class="soc-btn primary" data-act="soc-create">Create profile</button>
-    <p class="soc-fine">Your rides stay on your phone. Friends only see ride totals (distance, time, climb) and your badges — never your GPS route.</p></div>`;
+  return `<div class="kd-page soc-form">
+    <div class="kd-card kd-glass">
+      <div class="kd-setup-av" id="soc-av-preview">${ringAv({ displayName: '?', avatar: 'c0' }, 88)}</div>
+      <div class="kd-colors">${avPicker(0, '?')}</div>
+    </div>
+    <label class="kd-form-lbl">Name<span class="kd-field"><input id="soc-name" maxlength="40" placeholder="Your name" autocomplete="name"></span></label>
+    <label class="kd-form-lbl">Username<span class="kd-field"><span class="pre">@</span><input id="soc-handle" maxlength="20" placeholder="username" autocapitalize="none" autocomplete="off" spellcheck="false"></span>
+      <small id="soc-handle-msg" class="kd-hint">Letters, numbers, _ and . (3–20)</small></label>
+    <p class="kd-hint" style="margin:0 4px">Your rides stay on your phone. Friends only see ride totals (distance, time, climb) and your badges — never your GPS route.</p>
+    <div class="kd-spacer"></div>
+    <button class="kd-btn lime" data-act="soc-create">CREATE PROFILE</button></div>`;
 }
 function wireSetup(el) {
   const inp = el.querySelector('#soc-handle'), msg = el.querySelector('#soc-handle-msg');
@@ -95,75 +164,145 @@ function wireSetup(el) {
   inp.addEventListener('input', () => {
     inp.value = inp.value.toLowerCase().replace(/[^a-z0-9_.]/g, '');
     clearTimeout(t);
-    if (inp.value.length < 3) { msg.textContent = 'Letters, numbers, _ and . (3–20)'; msg.className = ''; return; }
+    if (inp.value.length < 3) { msg.textContent = 'Letters, numbers, _ and . (3–20)'; msg.className = 'kd-hint'; return; }
     t = setTimeout(async () => {
-      try { const r = await handleAvailable(inp.value); msg.textContent = r.available ? `@${inp.value} is available ✓` : 'Taken — try another'; msg.className = r.available ? 'ok' : 'bad'; } catch { /* offline */ }
+      try { const r = await handleAvailable(inp.value); msg.textContent = r.available ? `@${inp.value} is available ✓` : 'Taken — try another'; msg.className = `kd-hint ${r.available ? 'ok' : 'bad'}`; } catch { /* offline */ }
     }, 350);
   });
   el.querySelector('#soc-name').addEventListener('input', (e) => {
     if (!inp.dataset.touched && !inp.value) inp.placeholder = e.target.value.toLowerCase().replace(/[^a-z0-9_.]/g, '').slice(0, 20) || 'username';
+    repaintAvatars(el);
   });
   inp.addEventListener('keydown', () => { inp.dataset.touched = 1; });
 }
+function repaintAvatars(el) {
+  const name = el.querySelector('#soc-name')?.value || '?';
+  const sel = Number((el.querySelector('.kd-colors .on')?.dataset.av || 'c0').slice(1));
+  el.querySelector('.kd-colors').innerHTML = avPicker(sel, name);
+  el.querySelector('#soc-av-preview').innerHTML = ringAv({ displayName: name, avatar: `c${sel}` }, 88);
+}
 function recoverHTML() {
-  return `<div class="soc-form">
-    <p class="soc-fine">Moving to a new phone? Enter your username and the recovery code you saved when you created your profile.</p>
-    <label>Username<div class="soc-handle"><span>@</span><input id="rec-handle" autocapitalize="none" autocomplete="off"></div></label>
-    <label>Recovery code<input id="rec-code" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off"></label>
-    <button class="soc-btn primary" data-act="soc-do-recover">Restore</button></div>`;
+  return `<div class="kd-page soc-form">
+    <p class="kd-p" style="margin:0 4px">Moving to a new phone? Enter your username and the secret key you saved when you created your profile.</p>
+    <label class="kd-form-lbl">Username<span class="kd-field"><span class="pre">@</span><input id="rec-handle" autocapitalize="none" autocomplete="off"></span></label>
+    <label class="kd-form-lbl">Secret key<span class="kd-field"><input id="rec-code" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off"></span></label>
+    <div class="kd-spacer"></div>
+    <button class="kd-btn lime" data-act="soc-do-recover">RESTORE</button></div>`;
 }
 function codeHTML(code) {
-  return `<div class="soc-form center">
-    <div class="soc-code-art">🔑</div>
-    <b class="soc-big">Save your recovery code</b>
-    <p class="soc-fine">It’s the only way to move your profile to a new phone. We show it once.</p>
-    <div class="soc-code">${esc(code)}</div>
-    <button class="soc-btn" data-act="soc-copy" data-text="${esc(code)}">Copy code</button>
-    <button class="soc-btn primary" data-act="soc-me">I saved it</button></div>`;
+  const parts = String(code).split('-');
+  return `<div class="kd-page">
+    <div class="kd-spacer"></div>
+    <section class="kd-hero-card kd-glass">
+      <div class="kd-hero-ico"><i class="kd-rays" style="--r:200px"></i><div class="kd-tile-ico">${ic('key', 54, 'stroke="#9A5314" stroke-width="0.8" stroke-linejoin="round"')}</div></div>
+      <h2 class="kd-h2">Your secret key</h2>
+      <p class="kd-p">It’s the only way to move your rides, badges and Kudos to a new phone. We show it once.</p>
+      <div class="kd-code" style="grid-template-columns:repeat(${parts.length},minmax(0,1fr))">${parts.map((p) => `<div>${esc(p)}</div>`).join('')}</div>
+      <button class="kd-btn ghost md" style="margin-top:18px" data-act="soc-copy" data-text="${esc(code)}">${ic('copy', 18)}COPY CODE</button>
+    </section>
+    <div class="kd-spacer"></div>
+    <button class="kd-btn lime" data-act="soc-me">I SAVED IT</button></div>`;
 }
 
-async function meHTML() {
-  const a = account(), s = me.social;
-  const [following, followers] = await Promise.all([api('GET', '/v1/me/following'), api('GET', '/v1/me/followers')]);
-  const link = `${SHARE_BASE}/u/${a.handle}`;
-  const row = (u) => `<button class="soc-row" data-user="${esc(u.handle)}">${av(u, 40)}<div><b>${esc(u.displayName)}</b><span>@${esc(u.handle)}${u.followsMe && u.isFollowing ? ' · Friend' : u.followsMe ? ' · Follows you' : ''}</span></div>
-    ${u.isFollowing ? '' : `<span class="soc-chip" data-act="soc-follow" data-id="${u.id}">Follow back</span>`}</button>`;
-  return `<div class="soc-profile">
-      ${av(a, 84)}<h2>${esc(a.displayName)}</h2><span class="soc-handle-tag">@${esc(a.handle)}</span>
-      <div class="soc-stats"><div><b>${s.kudos.toLocaleString('en-US')}</b><span>Kudos</span></div><div><b>${s.cheerStreak ? '💛 ' + s.cheerStreak : '0'}</b><span>Cheer streak</span></div>
-        <div><b>${me.followers}</b><span>Followers</span></div><div><b>${me.following}</b><span>Following</span></div></div>
-    </div>
-    <div class="soc-share"><div class="soc-qr" data-link="${esc(link)}"></div>
-      <div><b>Add friends</b><span>Friends scan this or open your link to follow you.</span>
-      <button class="soc-btn" data-act="soc-share-link" data-link="${esc(link)}">Share my link</button></div></div>
-    <div class="soc-search"><input id="soc-q" placeholder="Find friends by @username or name" autocapitalize="none" autocomplete="off"><div id="soc-results"></div></div>
-    <h3 class="act-h">Following · ${following.users.length}</h3>
-    <div class="soc-list">${following.users.map(row).join('') || '<div class="soc-empty">Follow friends to see their badges and celebrate them.</div>'}</div>
-    <h3 class="act-h">Followers · ${followers.users.length}</h3>
-    <div class="soc-list">${followers.users.map(row).join('') || '<div class="soc-empty">Share your link so friends can follow you.</div>'}</div>
-    <label class="soc-toggle"><span>Pause celebration pop-ups</span><input type="checkbox" id="soc-pause" ${me.user.celebrationsPaused ? 'checked' : ''}></label>`;
+// my profile card + QR card (shared by the empty Friends page and the QR view)
+function profileCardHTML() {
+  const a = account(), s = me?.social;
+  const streak = host.awards()?.streak?.current || 0;
+  return `<section class="kd-card kd-glass">
+    <div class="kd-prof">${ringAv(a, 66)}<div class="kd-prof-name"><b>${esc(a.displayName)}</b><span>@${esc(a.handle)}</span></div></div>
+    ${tilesHTML([['k', 'K', s ? s.kudos.toLocaleString('en-US') : 0, 'Kudos'], ['fire', ic('fire', 15), streak, 'Streak'],
+      ['cyan', ic('people', 15), me?.followers ?? 0, 'Followers'], ['purple', ic('bike', 15), me?.following ?? 0, 'Following']])}</section>`;
+}
+function qrCardHTML() {
+  const link = `${SHARE_BASE}/u/${account().handle}`;
+  return `<section class="kd-card kd-share kd-glass"><div class="kd-qr" data-link="${esc(link)}"></div>
+    <div class="kd-share-txt"><b>Add riding buddies</b><span>Friends scan this or open your link to follow you.</span>
+      <button class="kd-btn cyan sm" data-act="soc-share-link" data-link="${esc(link)}">${ic('link', 16)}SHARE MY LINK</button></div></section>`;
+}
+const searchHTML = () => `<label class="kd-field">${ic('search', 20, 'style="color:#C3C7D0"')}<input id="soc-q" type="search" placeholder="Find riders by @username or name" autocapitalize="none" autocomplete="off"></label>
+  <div id="soc-results"></div>`;
+const pauseHTML = () => `<label class="kd-switch kd-glass"><span><b>Pause celebration pop-ups</b><small>You’ll still get Kudos</small></span>
+  <input type="checkbox" role="switch" id="soc-pause" ${me?.user?.celebrationsPaused ? 'checked' : ''}><span class="tg"></span></label>`;
+function myProfileHTML() {
+  return `<div class="kd-page">${profileCardHTML()}${qrCardHTML()}${pauseHTML()}</div>`;
+}
+
+// what a friend's row says under their name
+function activityLine(u) {
+  const days = u.lastRideAt ? Math.floor((Date.now() - new Date(u.lastRideAt).getTime()) / 86400_000) : null;
+  const wk = u.kmWeek ? ` · ${fmtKm(u.kmWeek)} km this week` : '';
+  if (u.streak >= 2) return `${ic('fire', 14, 'style="color:#FF8A3D"')}<b>${u.streak}-day streak</b>${wk}`;
+  if (days === null) return 'No rides yet';
+  if (days === 0) return `Rode today${wk}`;
+  if (days === 1) return `Rode yesterday${wk}`;
+  return `Last ride ${days} days ago`;
+}
+const ridingNow = (u) => u.lastRideAt && Date.now() - new Date(u.lastRideAt).getTime() < 30 * 60_000;
+const idle = (u) => !u.lastRideAt || Date.now() - new Date(u.lastRideAt).getTime() > 3 * 86400_000;
+function personRow(u, mode) {
+  let right = '';
+  if (mode === 'followers' && !u.isFollowing) right = `<button class="kd-btn lime sm" data-act="soc-follow" data-id="${u.id}">FOLLOW BACK</button>`;
+  else if (u.isFollowing && idle(u)) right = `<button class="kd-btn cyan sm" data-act="soc-nudge" data-id="${u.id}" data-name="${esc(u.displayName)}">${ic('bell', 16)}NUDGE</button>`;
+  else if (u.lastTrophy) right = `<span class="kd-badge" title="${esc(trophyName(u.lastTrophy.id))}"><img src="${badgeURL(u.lastTrophy.id, true)}" alt="${esc(trophyName(u.lastTrophy.id))}"></span>`;
+  return `<div class="kd-row kd-glass" data-user="${esc(u.handle)}">${av(u, 46, { online: ridingNow(u) })}
+    <div class="kd-who"><span class="name">${esc(u.displayName)}</span><span class="sub">${activityLine(u)}</span></div>${right}</div>`;
+}
+
+let friendData = null;
+async function friendsHTML() {
+  const [, following, followers, pending] = await Promise.all([refreshMe(), api('GET', '/v1/me/following'), api('GET', '/v1/me/followers'), api('GET', '/v1/me/pending').catch(() => null)]);
+  friendData = { following: following.users, followers: followers.users, pending };
+  if (!following.users.length && !followers.users.length) {
+    return `<div class="kd-page">${profileCardHTML()}${qrCardHTML()}${searchHTML()}
+      <div class="kd-empty"><div><h3>Following · 0</h3><p>Follow riders to see their badges and celebrate them.</p></div>
+        <div><h3>Followers · 0</h3><p>Share your link so friends can follow you.</p></div></div>${pauseHTML()}</div>`;
+  }
+  setExtra('qr', 'soc-qr');
+  return `<div class="kd-page" id="kd-friends">${friendsBody()}</div>`;
+}
+function friendsBody() {
+  const { following, followers, pending } = friendData;
+  const friends = following.filter((u) => u.followsMe);
+  const recent = (u) => (u.lastRideAt ? new Date(u.lastRideAt).getTime() : 0) + (u.streak || 0) * 86400_000;
+  const list = [...(tab === 'friends' ? friends : tab === 'following' ? following : followers)].sort((a, b) => recent(b) - recent(a));
+  const fresh = (pending?.friendBadges || []).filter((b, i, all) => all.findIndex((x) => x.user.id === b.user.id) === i).slice(0, 4);
+  const empty = { friends: 'Friends are people you follow who follow you back.', following: 'Follow riders to see their badges and celebrate them.', followers: 'Share your link so friends can follow you.' }[tab];
+  return `<div class="kd-seg">${[['friends', `Friends · ${friends.length}`], ['following', 'Following'], ['followers', 'Followers']]
+      .map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="soc-tab" data-tab="${k}">${l}</button>`).join('')}</div>
+    ${searchHTML()}
+    ${fresh.length ? `<h2 class="kd-label">New badges to celebrate <span class="n">${fresh.length}</span></h2>
+      <div class="kd-list">${fresh.map((b) => `<div class="kd-row hot" data-user="${esc(b.user.handle)}">${av(b.user, 46)}
+        <div class="kd-who"><span class="name">${esc(b.user.displayName)}</span><span class="sub">earned <b class="gold">${esc(trophyName(b.trophyId))}</b> · ${ago(b.earnedAt)}</span></div>
+        <span class="kd-badge"><img src="${badgeURL(b.trophyId, true)}" alt=""></span>
+        <button class="kd-cheer" data-act="soc-celebrate-row" data-owner="${b.user.id}" data-trophy-id="${b.trophyId}" aria-label="Celebrate ${esc(b.user.displayName)}">${ic('sparkle', 22)}</button></div>`).join('')}</div>` : ''}
+    <h2 class="kd-label">${tab === 'friends' ? 'All friends' : tab === 'following' ? `Following · ${following.length}` : `Followers · ${followers.length}`}</h2>
+    <div class="kd-list">${list.map((u) => personRow(u, tab)).join('') || `<div class="kd-empty"><p>${empty}</p></div>`}</div>
+    ${pauseHTML()}`;
 }
 function drawQR(el) {
-  const box = el.querySelector('.soc-qr');
+  const box = el.querySelector('.kd-qr');
   if (!box || !window.qrcode) return;
   const qr = window.qrcode(0, 'M'); qr.addData(box.dataset.link); qr.make();
-  box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
 }
 
 function userHTML(p) {
-  const u = p.user;
+  const u = p.user, mine = u.id === account()?.userId;
   const earned = p.trophies.filter((t) => TROPHY_BY_ID[t.id]);
-  return `<div class="soc-profile">
-      ${av(u, 84)}<h2>${esc(u.displayName)}</h2><span class="soc-handle-tag">@${esc(u.handle)}${p.followsMe ? ' · Follows you' : ''}</span>
-      <div class="soc-stats"><div><b>${p.kudos.toLocaleString('en-US')}</b><span>Kudos</span></div><div><b>${earned.length}</b><span>Badges</span></div>
-        <div><b>${p.followers}</b><span>Followers</span></div><div><b>${p.following}</b><span>Following</span></div></div>
-      ${u.id === account()?.userId ? '' : `<button class="soc-btn ${p.isFollowing ? '' : 'primary'}" data-act="${p.isFollowing ? 'soc-unfollow' : 'soc-follow'}" data-id="${u.id}" data-handle="${esc(u.handle)}">
-        ${p.isFollowing ? 'Following ✓' : p.followsMe ? 'Follow back' : 'Follow'}</button>`}
-    </div>
-    <h3 class="act-h">Badges · ${earned.length}</h3>
-    <div class="aw-grid">${earned.map((t) => `<button class="aw-cell" data-act="soc-cheer-quick" data-owner="${u.id}" data-trophy-id="${t.id}" data-done="${t.cheeredByMe ? 1 : 0}">
-      ${medalSVG(t.id, { size: 84 })}<b>${esc(trophyName(t.id))}</b><span>${t.cheeredByMe ? '🎉 Celebrated' : t.cheers ? `${t.cheers} 🎉 · tap to celebrate` : 'Tap to celebrate'}</span></button>`).join('') || '<div class="soc-empty">No badges yet.</div>'}</div>
-    ${u.id === account()?.userId ? '' : `<button class="act-link danger" data-act="soc-block" data-id="${u.id}">Block @${esc(u.handle)}</button>`}`;
+  return `<div class="kd-page">
+    <section class="kd-card kd-glass">
+      <div class="kd-prof">${ringAv(u, 66)}<div class="kd-prof-name"><b>${esc(u.displayName)}</b><span>@${esc(u.handle)}${p.followsMe ? ' · Follows you' : ''}</span></div></div>
+      ${tilesHTML([['k', 'K', p.kudos.toLocaleString('en-US'), 'Kudos'], ['gold', ic('trophy', 15), earned.length, 'Badges'],
+        ['cyan', ic('people', 15), p.followers, 'Followers'], ['purple', ic('bike', 15), p.following, 'Following']])}
+      ${mine ? '' : p.isFollowing
+        ? `<button class="kd-btn ghost md" style="width:100%" data-act="soc-unfollow" data-id="${u.id}">${ic('check', 18)}FOLLOWING</button>`
+        : `<button class="kd-btn lime md" style="width:100%" data-act="soc-follow" data-id="${u.id}">${ic('follow', 20)}${p.followsMe ? 'FOLLOW BACK' : 'FOLLOW'}</button>`}
+    </section>
+    <h2 class="kd-label">Badges · ${earned.length}</h2>
+    <div class="kd-badges">${earned.map((t) => `<button class="kd-glass" data-act="soc-cheer-quick" data-owner="${u.id}" data-trophy-id="${t.id}" data-done="${t.cheeredByMe ? 1 : 0}">
+      ${medalSVG(t.id, { size: 76 })}<b>${esc(trophyName(t.id))}</b><span class="${t.cheeredByMe ? 'done' : ''}">${t.cheeredByMe ? 'Celebrated ✓' : t.cheers ? `${t.cheers} cheers · tap` : 'Tap to celebrate'}</span></button>`).join('')
+      || '<div class="kd-empty"><p>No badges yet.</p></div>'}</div>
+    ${mine ? '' : `<button class="kd-link danger" data-act="soc-block" data-id="${u.id}">Block @${esc(u.handle)}</button>`}</div>`;
 }
 
 // ---------- clicks inside the sheet ----------
@@ -176,6 +315,13 @@ export async function onSocialClick(t) {
     case 'soc-setup': host.openView('social:setup'); break;
     case 'soc-recover': host.openView('social:recover'); break;
     case 'soc-me': host.openView('social:me', { replace: true }); break;
+    case 'soc-qr': host.openView('social:qr'); break;
+    case 'soc-tab': {
+      tab = t.dataset.tab;
+      const box = document.getElementById('kd-friends');
+      if (box && friendData) box.innerHTML = friendsBody();
+      break;
+    }
     case 'soc-create': await run(async () => {
       const root = t.closest('.soc-form');
       const displayName = root.querySelector('#soc-name').value.trim();
@@ -183,7 +329,7 @@ export async function onSocialClick(t) {
       const handle = hIn.value || hIn.placeholder;
       if (!displayName) return host.toast('Add your name.');
       if (!/^[a-z0-9_.]{3,20}$/.test(handle)) return host.toast('Username: 3–20 letters, numbers, _ or .');
-      const avatar = root.querySelector('.soc-av-pick .on')?.dataset.av || '🚲';
+      const avatar = root.querySelector('.kd-colors .on')?.dataset.av || 'c0';
       const r = await register({ displayName, handle, avatar });
       queueRides(host.rides()); queueTrophies(host.awards().earned); flush();
       host.openView(`social:code:${r.recoveryCode}`, { replace: true });
@@ -193,25 +339,36 @@ export async function onSocialClick(t) {
       const r = await recover({ handle: root.querySelector('#rec-handle').value.trim().toLowerCase(), recoveryCode: root.querySelector('#rec-code').value });
       queueRides(host.rides()); queueTrophies(host.awards().earned); flush();
       host.openView(`social:code:${r.recoveryCode}`, { replace: true });
-      host.toast('Welcome back! Here is your NEW recovery code.');
+      host.toast('Welcome back! Here is your NEW secret key.');
     }); break;
     case 'soc-copy': await navigator.clipboard?.writeText(t.dataset.text).catch(() => {}); host.toast('Copied.'); break;
     case 'soc-share-link': await run(async () => {
-      const text = `Follow me on RideMap 🚴 ${t.dataset.link}`;
+      const text = `Follow me on RideMap ${t.dataset.link}`;
       if (host.native) await host.native.share.share({ title: 'RideMap', text, url: t.dataset.link });
       else if (navigator.share) await navigator.share({ title: 'RideMap', text, url: t.dataset.link }).catch(() => {});
       else { await navigator.clipboard?.writeText(t.dataset.link); host.toast('Link copied.'); }
     }); break;
     case 'soc-follow': await run(async () => { await api('POST', `/v1/follows/${t.dataset.id}`); host.toast('Following ✓'); host.rerender(); }); break;
     case 'soc-unfollow': await run(async () => { if (!confirm('Unfollow?')) return; await api('DELETE', `/v1/follows/${t.dataset.id}`); host.rerender(); }); break;
+    case 'soc-nudge': await run(async () => {
+      const r = await api('POST', `/v1/nudges/${t.dataset.id}`);
+      host.toast(r.already ? `You already nudged ${t.dataset.name} today.` : `Nudge sent to ${t.dataset.name} 👋`);
+      t.innerHTML = `${ic('check', 16)}SENT`; t.disabled = true; navigator.vibrate?.(15);
+    }); break;
     case 'soc-block': await run(async () => { if (!confirm('Block this user? They won’t see you and you won’t see them.')) return; await api('POST', `/v1/blocks/${t.dataset.id}`); host.back(); }); break;
+    case 'soc-celebrate-row': {
+      const b = friendData?.pending?.friendBadges.find((x) => x.user.id === t.dataset.owner && x.trophyId === t.dataset.trophyId);
+      if (b && !modalOpen) showFriendBadges([b], friendData.pending.social, () => host.rerender());
+      break;
+    }
     case 'soc-cheer-quick': {
       if (t.dataset.done === '1') { host.toast('You already celebrated this one 🎉'); break; }
       await run(async () => {
-        const r = await api('POST', '/v1/cheers', { ownerId: t.dataset.owner, trophyId: t.dataset.trophyId, reaction: 'party' });
-        playReaction('party', t.querySelector('.medal'));
-        t.dataset.done = '1'; t.querySelector('span').textContent = '🎉 Celebrated';
-        if (r.kudosGained) host.toast(`+${r.kudosGained} Kudos${r.first ? ' · ⚡ First!' : ''}`);
+        const reaction = localStorage.getItem('ridemap-reaction') || 'fire';
+        const r = await api('POST', '/v1/cheers', { ownerId: t.dataset.owner, trophyId: t.dataset.trophyId, reaction: REACTS.includes(reaction) ? reaction : 'fire' });
+        playReaction(reaction, t.querySelector('.medal'));
+        t.dataset.done = '1'; const sp = t.querySelector('span:last-child'); sp.textContent = 'Celebrated ✓'; sp.className = 'done';
+        if (r.kudosGained) host.toast(`+${r.kudosGained} Kudos${r.first ? ' · First!' : ''}`);
         afterCheer(r);
       });
       break;
@@ -231,14 +388,19 @@ export function onSocialInput(e) {
       if (q.length < 2) { box.innerHTML = ''; return; }
       try {
         const r = await api('GET', `/v1/users?q=${encodeURIComponent(q)}`);
-        box.innerHTML = r.users.map((u) => `<button class="soc-row" data-user="${esc(u.handle)}">${av(u, 36)}<div><b>${esc(u.displayName)}</b><span>@${esc(u.handle)}</span></div>
-          ${u.isFollowing ? '<span class="soc-chip off">Following</span>' : `<span class="soc-chip" data-act="soc-follow" data-id="${u.id}">Follow</span>`}</button>`).join('') || '<div class="soc-empty">No one found.</div>';
+        box.innerHTML = r.users.map((u) => `<div class="kd-row" data-user="${esc(u.handle)}">${av(u, 42)}
+          <div class="kd-who"><span class="name">${esc(u.displayName)}</span><span class="sub">@${esc(u.handle)}</span></div>
+          ${u.isFollowing ? '<span class="kd-muted">FOLLOWING</span>' : `<button class="kd-btn lime sm" data-act="soc-follow" data-id="${u.id}">FOLLOW</button>`}</div>`).join('')
+          || '<div class="kd-empty"><p>No one found.</p></div>';
       } catch { /* offline */ }
     }, 300);
   }
-  if (e.target.id === 'soc-pause') api('PATCH', '/v1/me', { celebrationsPaused: e.target.checked }).catch(() => {});
+  if (e.target.id === 'soc-pause' && e.type === 'change') api('PATCH', '/v1/me', { celebrationsPaused: e.target.checked }).catch(() => {});
   const avBtn = e.target.closest?.('[data-av]');
-  if (avBtn) { avBtn.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === avBtn)); }
+  if (avBtn) {
+    avBtn.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === avBtn));
+    const root = avBtn.closest('.soc-form'); if (root) repaintAvatars(root);
+  }
 }
 
 function afterCheer(r) {
@@ -258,9 +420,10 @@ async function pollInbox() {
     localStorage.setItem('ridemap-inbox-last', String(items[items.length - 1].id));
     if (!after) return; // first poll after sign-up: don't replay history
     const lines = items.map((i) =>
-      i.kind === 'badge' ? [`${i.from.avatar} ${i.from.displayName} earned ${i.trophyIds.length > 1 ? `${i.trophyIds.length} awards` : trophyName(i.trophyIds[0])} 🏅`, 'Open RideMap to celebrate'] :
+      i.kind === 'badge' ? [`${i.from.displayName} earned ${i.trophyIds.length > 1 ? `${i.trophyIds.length} awards` : trophyName(i.trophyIds[0])} 🏅`, 'Open RideMap to celebrate'] :
       i.kind === 'cheer' ? [`${REACTION_EMOJI[i.reaction] || '🎉'} ${i.from.displayName} celebrated your ${trophyName(i.trophyId)}${i.mega ? ' — MEGA!' : ''}`, 'Tap to see who cheered'] :
-      i.kind === 'follow' ? [`${i.from.avatar} ${i.from.displayName} started following you`, i.followBack ? 'Follow back to celebrate each other' : ''] :
+      i.kind === 'follow' ? [`${i.from.displayName} started following you`, i.followBack ? 'Follow back to celebrate each other' : ''] :
+      i.kind === 'nudge' ? [`👋 ${i.from.displayName} nudged you`, 'Time for a ride? 🚴'] :
       i.kind === 'trophy' ? [`New award: ${i.trophyIds.map(trophyName).join(', ')} 🏅`, 'Team Spirit'] : null).filter(Boolean);
     if (document.visibilityState === 'hidden' && host.notify) host.notify(lines);
     else if (lines.length) {
@@ -282,75 +445,98 @@ export async function checkPending() {
   pollInbox();
 }
 
-function modalShell(inner, cls = '') {
+const DECO = `<svg class="kd-deco" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <path d="M-10 120 C 80 80, 120 200, 210 170 S 330 60, 400 120" fill="none" stroke="rgba(198,244,50,0.35)" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 12"/>
+  <path d="M-10 760 C 90 700, 160 820, 260 760 S 360 700, 400 730" fill="none" stroke="rgba(91,211,240,0.35)" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 12"/>
+  <circle cx="210" cy="170" r="7" fill="#C6F432"/><circle cx="210" cy="170" r="14" fill="none" stroke="rgba(198,244,50,0.4)" stroke-width="3"/></svg>`;
+const CONFETTI = `<svg class="kd-deco" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <path d="M-10 760 C 90 700, 160 820, 260 760 S 360 700, 400 730" fill="none" stroke="rgba(91,211,240,0.35)" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 12"/>
+  ${[[40, 90, 12, '#FFC53D', 20], [120, 58, 9, '#5BD3F0', -15], [208, 122, 12, '#FFFFFF', 40], [300, 80, 11, '#C6F432', -30], [70, 190, 9, '#FF7AB8', 60], [262, 206, 12, '#FFC53D', 10],
+    [340, 168, 9, '#FFFFFF', -50], [160, 246, 11, '#C6F432', 25], [30, 300, 9, '#FF7AB8', -20], [330, 290, 11, '#5BD3F0', 35], [90, 640, 9, '#FFFFFF', 15], [290, 676, 12, '#FFC53D', -40], [200, 700, 9, '#C6F432', 30]]
+    .map(([x, y, w, c, r]) => `<rect x="${x}" y="${y}" width="${w}" height="${Math.round(w * 0.6)}" rx="2" fill="${c}" transform="rotate(${r} ${x + w / 2} ${y + 3})"/>`).join('')}</svg>`;
+
+function modalShell(inner, deco = DECO) {
   modalOpen = true;
   const m = document.createElement('div');
-  m.className = `soc-modal ${cls}`;
-  m.innerHTML = `<div class="soc-modal-card glass">${inner}</div>`;
+  m.className = 'soc-modal';
+  m.innerHTML = `${deco}${inner}`;
   document.body.appendChild(m);
   return m;
 }
 function closeModal(m) { m.classList.add('out'); setTimeout(() => m.remove(), 250); modalOpen = false; }
+const pipsHTML = (left) => `<span class="kd-pips">${[0, 1, 2].map((k) => `<i class="${k < left ? 'on' : ''}"></i>`).join('')}</span>`;
+const bits = () => [[62, 24, 12, 12, '#C6F432', 20, '#6E9A00'], [null, 36, 9, 16, '#5BD3F0', -25, '#1478A0', 66], [96, null, 14, 8, '#FFC53D', 35, '#B98400', null, 20],
+  [null, null, 10, 10, '#FF7AB8', 0, '#8E1A55', 92, 30], [36, 112, 8, 14, '#FF7AB8', 10], [null, 128, 13, 9, '#C6F432', -30, null, 36]]
+  .map(([l, t, w, h, c, r, sh, rt, b], k) => `<i class="kd-bit" style="${l != null ? `left:${l}px;` : ''}${t != null ? `top:${t}px;` : ''}${rt != null ? `right:${rt}px;` : ''}${b != null ? `bottom:${b}px;` : ''}width:${w}px;height:${h}px;background:${c};transform:rotate(${r}deg);${sh ? `box-shadow:0 2px 0 ${sh};` : ''}animation-delay:${k * 0.05}s"></i>`).join('');
 
-// "Sara earned Half Century — Celebrate?" one card per badge, swipe through, combo counter.
-function showFriendBadges(list, social) {
+// "Sara earned Half Century — Celebrate?" one card per badge, combo across cards, hold for MEGA.
+function showFriendBadges(list, social, onDone) {
   const cards = list.slice(0, 6);
-  let i = 0, combo = 0, kudosTotal = 0, megasLeft = social.megasLeft, kudos = social.kudos, streak = social.cheerStreak;
-  let reaction = localStorage.getItem('ridemap-reaction') || 'party';
+  let i = 0, combo = 0, kudosTotal = 0, sent = 0, megasLeft = social.megasLeft, kudos = social.kudos, streak = social.cheerStreak;
+  let reaction = localStorage.getItem('ridemap-reaction');
+  if (!REACTS.includes(reaction)) reaction = 'fire';
   const seen = [];
-  const m = modalShell('<div class="fb-body"></div>', 'fb');
-  const body = m.querySelector('.fb-body');
+  const m = modalShell('<section class="kd-pop kd-glass"></section>');
+  let card = m.querySelector('.kd-pop');
 
   const render = () => {
     const c = cards[i];
     seen.push({ kind: 'badge', ref: `${c.user.id}:${c.trophyId}` });
-    const t = TROPHY_BY_ID[c.trophyId];
-    body.innerHTML = `
-      <div class="fb-top"><span class="fb-count">${cards.length > 1 ? `${i + 1} / ${cards.length}` : 'New badge'}</span>
-        ${combo > 1 ? `<span class="fb-combo">×${combo} combo!</span>` : ''}<button class="fb-x" data-x>✕</button></div>
-      <div class="fb-who">${av(c.user, 34)}<div><b>${esc(c.user.displayName)}</b> earned a badge<span>${ago(c.earnedAt)}</span></div></div>
-      <div class="fb-stage" style="--glow:${RIBBONS[t?.family]?.[0] || '#fa114f'}"><span class="tr-medal">${medalSVG(c.trophyId, { size: 190 })}<i class="tr-shine" style="--badge:url(${badgeURL(c.trophyId)})"></i></span></div>
-      <div class="fb-name">${esc(trophyName(c.trophyId))}</div>
-      <div class="fb-desc">${esc(t?.desc || '')}${t ? ` · ${TIER_NAMES[t.tier]}` : ''}</div>
-      <div class="fb-meta">${c.firstAvailable ? '<span class="fb-first">⚡ Be the first · +10 Kudos</span>' : c.cheers ? `<span>${c.cheers} friend${c.cheers > 1 ? 's' : ''} celebrated</span>` : ''}</div>
-      <div class="fb-reactions">${Object.entries(REACTION_EMOJI).map(([k, e]) => `<button class="${k === reaction ? 'on' : ''}" data-r="${k}">${e}</button>`).join('')}</div>
-      <button class="fb-celebrate" data-go><svg viewBox="0 0 120 120" class="fb-charge"><circle cx="60" cy="60" r="54"/></svg>
-        <span class="fb-go-label">Celebrate ${REACTION_EMOJI[reaction]}</span></button>
-      <div class="fb-hint">${megasLeft > 0 ? `Hold for MEGA · ${megasLeft} left today` : 'No MEGAs left today'}</div>
-      <button class="fb-later" data-later>${i < cards.length - 1 ? 'Later' : 'Not now'}</button>
-      <div class="fb-reward hidden"></div>`;
+    const t = TROPHY_BY_ID[c.trophyId], tier = tierOf(c.trophyId), [ray, glow] = RAYS[tier] || RAYS.gold;
+    card.innerHTML = `
+      <div class="kd-ribbon pink">NEW BADGE!</div>
+      ${cards.length > 1 ? `<span class="kd-count">${i + 1} / ${cards.length}</span>` : ''}
+      <button class="kd-x" data-x aria-label="Close">${ic('close', 18)}</button>
+      <div class="kd-whopill">${pillAv(c.user)}<span><b>${esc(c.user.displayName)}</b> earned a badge · <i>${ago(c.earnedAt)}</i></span></div>
+      <div class="kd-stage" style="--glow:${glow}"><i class="kd-rays" style="--r:300px;--ray:${ray}"></i><i class="kd-glow"></i>
+        <span class="tr-medal">${medalSVG(c.trophyId, { size: 200 })}<i class="tr-shine" style="--badge:url(${badgeURL(c.trophyId)})"></i></span></div>
+      <h2 class="kd-name">${esc(trophyName(c.trophyId))}</h2>
+      <div class="kd-tierline"><span class="kd-tier ${tier}">${TIER_NAMES[tier] || tier}</span><span>${esc(t?.desc || '')}</span></div>
+      ${c.firstAvailable ? `<div class="kd-firstpill">${ic('power', 14)}Be the first · +10 Kudos</div>`
+        : `<div class="kd-note">${c.cheers ? `${c.cheers} friend${c.cheers > 1 ? 's' : ''} celebrated` : ''}</div>`}
+      <div class="kd-reacts" role="group" aria-label="Pick a reaction">${REACTS.map((r) => `<button class="kd-react ${r}${r === reaction ? ' on' : ''}" data-r="${r}" aria-label="${REACT_LABEL[r]}" aria-pressed="${r === reaction}">${reactIcon(r, 28)}</button>`).join('')}</div>
+      <button class="kd-btn gold kd-celebrate" data-go><span class="kd-charge"></span><span class="lbl">CELEBRATE ${ic('sparkle', 22)}</span></button>
+      <div class="kd-mega"><span>Hold for MEGA</span>${pipsHTML(megasLeft)}<span>${megasLeft} left today</span></div>
+      <button class="kd-link" data-later>${i < cards.length - 1 ? 'Next' : 'Not now'}</button>`;
     wireCelebrate();
   };
 
-  const next = () => {
-    i++;
-    if (i < cards.length) render(); else finish();
-  };
+  const next = () => { i++; if (i < cards.length) render(); else finish(); };
   const finish = () => {
     api('POST', '/v1/seen', seen).catch(() => {});
-    if (!kudosTotal) return closeModal(m);
-    body.innerHTML = `<div class="fb-summary"><div class="fb-sum-art">${REACTION_EMOJI[reaction]}</div>
-      <b>Nice! You celebrated ${combo} friend${combo > 1 ? 's' : ''}</b>
-      <div class="fb-sum-kudos">+<span id="fb-k">0</span> Kudos</div>
-      <div class="fb-sum-line">Total <b>${kudos.toLocaleString('en-US')}</b> Kudos${streak ? ` · 💛 ${streak}-day cheer streak` : ''}</div>
-      <button class="soc-btn primary" data-x>Done</button></div>`;
-    rollUp(body.querySelector('#fb-k'), 0, kudosTotal, 1000);
-    if (combo >= 2) playReaction('party', body.querySelector('.fb-sum-art'), { mega: combo >= 4 });
+    if (!sent) { closeModal(m); return onDone?.(); }
+    m.querySelector('.kd-deco').outerHTML = CONFETTI;
+    card.outerHTML = `<section class="kd-pop kd-glass top-ico">
+      <div class="kd-hero-ico"><i class="kd-rays" style="--r:240px;--ray:rgba(198,244,50,.3)"></i><div class="kd-ball">${ic('popper', 58, 'stroke="#4E7A00" stroke-width="0.8" stroke-linejoin="round"')}</div></div>
+      <h2 class="kd-big">NICE ONE!</h2>
+      <p class="kd-sub">You celebrated ${sent} friend${sent > 1 ? 's' : ''}</p>
+      <div class="kd-kudos-line" style="margin-top:16px;--fs:80px"><span class="kd-plus">+<span id="fb-k">0</span></span><span class="kd-plus-u">KUDOS</span></div>
+      <div class="kd-stats2">
+        <div class="kd-stat"><span class="kd-coin k" style="--c:36px">K</span><div><b>${kudos.toLocaleString('en-US')}</b><span>Total Kudos</span></div></div>
+        <div class="kd-stat"><span class="kd-coin fire" style="--c:36px">${ic('fire', 20)}</span><div><b>${streak || 1} day${(streak || 1) > 1 ? 's' : ''}</b><span>Cheer streak</span></div></div></div>
+      <button class="kd-btn lime" style="margin-top:24px;font-size:26px" data-x>DONE</button></section>`;
+    card = m.querySelector('.kd-pop');
+    rollUp(m.querySelector('#fb-k'), 0, kudosTotal, 1000);
+    if (sent >= 2) playReaction('party', m.querySelector('.kd-ball'), { mega: sent >= 4 });
   };
 
   function wireCelebrate() {
-    const btn = body.querySelector('[data-go]'), ring = btn.querySelector('circle');
-    let holdStart = 0, raf = null, fired = false;
-    const C = 2 * Math.PI * 54;
-    ring.style.strokeDasharray = `${C}`; ring.style.strokeDashoffset = `${C}`;
+    const btn = card.querySelector('[data-go]'), bar = btn.querySelector('.kd-charge'), lbl = btn.querySelector('.lbl');
+    let holdStart = 0, raf = null, fired = false, pid = null;
+    const reset = () => { btn.classList.remove('holding', 'charged'); bar.style.width = '0'; lbl.innerHTML = `CELEBRATE ${ic('sparkle', 22)}`; };
     const tick = () => {
-      const k = Math.min(1, (performance.now() - holdStart) / 1500);
-      ring.style.strokeDashoffset = `${C * (1 - k)}`;
-      btn.classList.toggle('charged', k >= 1 && megasLeft > 0);
-      if (k >= 1 && megasLeft > 0) btn.querySelector('.fb-go-label').textContent = `MEGA ${REACTION_EMOJI[reaction]}`;
-      if (k < 1) raf = requestAnimationFrame(tick);
+      const held = performance.now() - holdStart;
+      if (held > 250 && megasLeft > 0) {
+        const k = Math.min(1, (held - 250) / 1250);
+        btn.classList.add('holding');
+        bar.style.width = `${Math.round(k * 100)}%`;
+        lbl.textContent = k >= 1 ? 'RELEASE FOR MEGA!' : `CHARGING MEGA… ${Math.round(k * 100)}%`;
+        btn.classList.toggle('charged', k >= 1);
+        if (k >= 1) { navigator.vibrate?.(30); return; }
+      }
+      raf = requestAnimationFrame(tick);
     };
-    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); holdStart = performance.now(); fired = false; raf = requestAnimationFrame(tick); navigator.vibrate?.(10); });
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); pid = e.pointerId; try { btn.setPointerCapture(pid); } catch { /* old webview */ } holdStart = performance.now(); fired = false; raf = requestAnimationFrame(tick); navigator.vibrate?.(10); });
     const release = async () => {
       if (!holdStart || fired) return;
       cancelAnimationFrame(raf);
@@ -359,69 +545,85 @@ function showFriendBadges(list, social) {
       await celebrate(mega);
     };
     btn.addEventListener('pointerup', release);
-    btn.addEventListener('pointerleave', () => { if (holdStart && performance.now() - holdStart < 1500) { cancelAnimationFrame(raf); holdStart = 0; ring.style.strokeDashoffset = `${C}`; } });
+    btn.addEventListener('pointercancel', () => { cancelAnimationFrame(raf); holdStart = 0; reset(); });
+    btn.addEventListener('lostpointercapture', () => { if (holdStart && !fired) release(); });
+    btn.addEventListener('pointerleave', () => { if (pid != null && btn.hasPointerCapture?.(pid)) return; if (holdStart && performance.now() - holdStart < 1500) { cancelAnimationFrame(raf); holdStart = 0; reset(); } });
   }
 
   async function celebrate(mega) {
     const c = cards[i];
-    const btn = body.querySelector('[data-go]');
+    const btn = card.querySelector('[data-go]');
     btn.disabled = true;
     combo++;
-    playReaction(reaction, body.querySelector('.tr-medal'), { mega });
+    playReaction(reaction, card.querySelector('.tr-medal'), { mega });
     try {
       const r = await api('POST', '/v1/cheers', { ownerId: c.user.id, trophyId: c.trophyId, reaction, mega, combo });
-      kudosTotal += r.kudosGained || 0; kudos = r.kudos ?? kudos; megasLeft = r.megasLeft ?? megasLeft; streak = r.cheerStreak ?? streak;
-      const rw = body.querySelector('.fb-reward');
-      rw.innerHTML = `<b>+${r.kudosGained || 0} Kudos</b>${r.first ? '<span class="fb-first">⚡ First!</span>' : ''}${r.mega ? '<span class="fb-mega">MEGA</span>' : ''}${combo > 1 ? `<span class="fb-combo">×${combo}</span>` : ''}`;
-      rw.classList.remove('hidden');
+      kudosTotal += r.kudosGained || 0; sent++; kudos = r.kudos ?? kudos; megasLeft = r.megasLeft ?? megasLeft; streak = r.cheerStreak ?? streak;
+      const stage = card.querySelector('.kd-stage');
+      stage.style.setProperty('--glow', 'rgba(198,244,50,.35)');
+      stage.innerHTML = `<i class="kd-rays" style="--r:320px;--from:8deg;--ray:${r.mega ? 'rgba(232,80,220,.35)' : 'rgba(198,244,50,.3)'}"></i><i class="kd-glow"></i>${bits()}
+        <div class="kd-reward"><div class="kd-chips">${r.first ? `<span class="kd-chip first">${ic('power', 12)}FIRST!</span>` : ''}${r.mega ? '<span class="kd-chip mega">MEGA ×2</span>' : ''}${combo > 1 ? `<span class="kd-chip combo">COMBO ×${combo}</span>` : ''}</div>
+          <span class="kd-plus">+${r.kudosGained || 0}</span><span class="kd-plus-u">KUDOS</span></div>`;
+      btn.classList.remove('holding', 'charged', 'gold');
+      btn.classList.add(r.mega ? 'purple' : 'sent-lime');
+      btn.querySelector('.kd-charge').style.width = '0';
+      btn.querySelector('.lbl').innerHTML = `${ic('check', 24)}${r.mega ? 'MEGA SENT!' : 'SENT!'}`;
+      card.querySelector('.kd-mega').innerHTML = `<span>Hold for MEGA</span>${pipsHTML(megasLeft)}<span>${megasLeft} left today</span>`;
       afterCheer(r);
     } catch (e) { host.toast(`Couldn’t send — ${e.message}`); }
-    setTimeout(next, reaction === 'rocket' ? 1700 : 1300);
+    setTimeout(next, 1700);
   }
 
   m.addEventListener('click', (e) => {
     const r = e.target.closest('[data-r]');
     if (r) {
       reaction = r.dataset.r; localStorage.setItem('ridemap-reaction', reaction);
-      body.querySelectorAll('[data-r]').forEach((b) => b.classList.toggle('on', b === r));
-      body.querySelector('.fb-go-label').textContent = `Celebrate ${REACTION_EMOJI[reaction]}`;
+      card.querySelectorAll('[data-r]').forEach((b) => { b.classList.toggle('on', b === r); b.setAttribute('aria-pressed', b === r); });
       navigator.vibrate?.(8);
       return;
     }
     if (e.target.closest('[data-later]')) return next();
-    if (e.target.closest('[data-x]')) { if (!body.querySelector('.fb-summary')) api('POST', '/v1/seen', seen).catch(() => {}); return closeModal(m); }
+    if (e.target.closest('[data-x]')) {
+      if (card.querySelector('[data-go]')) api('POST', '/v1/seen', seen).catch(() => {});
+      closeModal(m); return onDone?.();
+    }
   });
   render();
 }
 
-// "Ali and 2 others celebrated your Half Century" — avatars pop in, Kudos roll up.
+// "Ali celebrated your Half Century" — the cheerer pops in, Kudos roll up, progress to the next Team Spirit badge.
 function showCelebratedYou(groups, social) {
   let gi = 0;
-  const m = modalShell('<div class="cy-body"></div>', 'cy');
-  const body = m.querySelector('.cy-body');
+  const m = modalShell('<section class="kd-pop kd-glass" style="padding-top:36px"></section>');
+  const card = m.querySelector('.kd-pop');
   const render = () => {
     const g = groups[gi];
     const cheers = g.cheers;
-    const lead = cheers[cheers.length - 1];
+    const lead = cheers.find((c) => c.mega) || cheers[cheers.length - 1];
     const others = g.total - 1;
-    const strongest = cheers.find((c) => c.mega) || lead;
     const kudos = cheers.reduce((s, c) => s + (c.mega ? 20 : 10), 0);
     const notBack = cheers.filter((c) => g.notFollowedBack.includes(c.user.id));
     const prog = nextCrowdTier();
-    body.innerHTML = `
-      <div class="fb-top"><span class="fb-count">${groups.length > 1 ? `${gi + 1} / ${groups.length}` : 'Celebration!'}</span><button class="fb-x" data-x>✕</button></div>
-      <div class="cy-title">Your friends celebrated you ${REACTION_EMOJI[strongest.reaction]}</div>
-      <div class="fb-stage earned" style="--glow:${RIBBONS[TROPHY_BY_ID[g.trophyId]?.family]?.[0] || '#ffd60a'}"><span class="tr-medal">${medalSVG(g.trophyId, { size: 170 })}<i class="tr-shine" style="--badge:url(${badgeURL(g.trophyId)})"></i></span></div>
-      <div class="cy-avatars">${cheers.slice(-8).map((c, k) => `<span class="cy-av" style="animation-delay:${0.35 + k * 0.18}s">${av(c.user, 46)}<i>${REACTION_EMOJI[c.reaction]}</i>${c.first ? '<em>⚡</em>' : ''}${c.mega ? '<u>MEGA</u>' : ''}</span>`).join('')}</div>
-      <div class="cy-text"><b>${esc(lead.user.displayName)}</b>${others > 0 ? ` and <b>${others} other${others > 1 ? 's' : ''}</b>` : ''} celebrated your <b>${esc(trophyName(g.trophyId))}</b></div>
-      <div class="cy-kudos">+<span id="cy-k">0</span> Kudos</div>
-      ${prog ? `<div class="cy-prog"><span>${prog.value} / ${prog.target} to <b>${esc(prog.name)}</b></span><i class="aw-bar"><b style="width:${Math.round(prog.value / prog.target * 100)}%"></b></i></div>` : ''}
-      <div class="cy-actions">
-        ${notBack.length ? `<button class="soc-btn primary" data-followback="${notBack.map((c) => c.user.id).join(',')}">Follow back ${notBack.length === 1 ? esc(notBack[0].user.displayName) : notBack.length}</button>` : ''}
-        <button class="soc-btn" data-share="${g.trophyId}" data-n="${g.total}">Share</button>
-        <button class="soc-btn ${notBack.length ? '' : 'primary'}" data-next>${gi < groups.length - 1 ? 'Next' : 'Done'}</button></div>`;
-    rollUp(body.querySelector('#cy-k'), 0, kudos, 1200);
-    setTimeout(() => playReaction(strongest.reaction, body.querySelector('.tr-medal'), { mega: strongest.mega }), 500);
+    card.innerHTML = `
+      <div class="kd-ribbon lime">CELEBRATION!</div>
+      ${groups.length > 1 ? `<span class="kd-count">${gi + 1} / ${groups.length}</span>` : ''}
+      <button class="kd-x" data-x aria-label="Close">${ic('close', 18)}</button>
+      <h2 class="kd-cy-title">Your friends celebrated you</h2>
+      <div class="kd-cy-stage"><i class="kd-rays" style="--r:260px;--ray:rgba(232,80,220,.3)"></i>
+        <div class="kd-cy-av">${av(lead.user, 86)}${lead.mega ? '<span class="kd-chip mega">MEGA</span>' : ''}
+          <span class="kd-coin ${reactCoin(lead.reaction)}" style="--c:36px" aria-label="${REACT_LABEL[lead.reaction] || ''} reaction">${reactIcon(lead.reaction, 18)}</span></div></div>
+      <p class="kd-cy-text"><b>${esc(lead.user.displayName)}</b>${others > 0 ? ` and <b>${others} other${others > 1 ? 's' : ''}</b>` : ''} celebrated your <b class="gold">${esc(trophyName(g.trophyId))}</b></p>
+      <div class="kd-kudos-line" style="margin-top:6px;--fs:68px"><span class="kd-plus">+<span id="cy-k">0</span></span><span class="kd-plus-u" style="font-size:26px">KUDOS</span></div>
+      ${prog ? `<div class="kd-progress"><div><div class="top"><span>Next: <b>${esc(prog.name)}</b></span><span><b>${prog.value}</b>/${prog.target}</span></div>
+          <div class="kd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${prog.target}" aria-valuenow="${prog.value}"><i style="width:${Math.max(6, Math.round(prog.value / prog.target * 100))}%"></i></div></div>
+        <div class="kd-lock">${ic('lock', 20)}</div></div>` : ''}
+      <div class="kd-actions">
+        ${notBack.length ? `<button class="kd-btn lime" data-followback="${notBack.map((c) => c.user.id).join(',')}">${ic('follow', 20)}FOLLOW BACK</button>
+          <button class="kd-btn ghost" data-share="${g.trophyId}" data-n="${g.total}">${ic('share', 18)}SHARE</button>`
+        : `<button class="kd-btn lime" data-share="${g.trophyId}" data-n="${g.total}">${ic('share', 20)}SHARE</button>`}</div>
+      <button class="kd-link" style="margin-top:10px" data-next>${gi < groups.length - 1 ? 'Next' : 'Done'}</button>`;
+    rollUp(card.querySelector('#cy-k'), 0, kudos, 1200);
+    setTimeout(() => playReaction(lead.reaction, card.querySelector('.kd-cy-av'), { mega: lead.mega }), 500);
   };
   const finish = () => {
     api('POST', '/v1/seen', groups.map((g) => ({ kind: 'cheers', ref: g.trophyId }))).catch(() => {});
@@ -434,7 +636,7 @@ function showCelebratedYou(groups, social) {
     const fb = e.target.closest('[data-followback]');
     if (fb) {
       for (const id of fb.dataset.followback.split(',')) await api('POST', `/v1/follows/${id}`).catch(() => {});
-      fb.textContent = 'Following ✓'; fb.disabled = true; navigator.vibrate?.(20);
+      fb.innerHTML = `${ic('check', 20)}FOLLOWING`; fb.disabled = true; navigator.vibrate?.(20);
     }
     const sh = e.target.closest('[data-share]');
     if (sh) host.shareTrophy(sh.dataset.share, sh, { celebratedBy: Number(sh.dataset.n) });
@@ -444,10 +646,10 @@ function showCelebratedYou(groups, social) {
 
 function nextCrowdTier() {
   const prog = me?.socialProgress;
-  if (!prog) return null;
+  if (!prog) return { value: 1, target: 10, name: TROPHY_BY_ID['crowd-10']?.name || 'Crowd Favourite' };
   for (const id of ['crowd-10', 'crowd-50', 'crowd-200', 'crowd-1000']) {
     const p = prog[id];
-    if (p && p.value < p.target) return { ...p, value: p.value, name: TROPHY_BY_ID[id].name };
+    if (p && p.value < p.target) return { ...p, name: TROPHY_BY_ID[id].name };
   }
   return null;
 }

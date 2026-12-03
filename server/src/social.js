@@ -1,5 +1,5 @@
 // Pure rules for celebrations: Kudos amounts, caps, streaks and the Team Spirit trophies.
-export const REACTIONS = ['party', 'fire', 'clap', 'rocket'];
+export const REACTIONS = ['fire', 'power', 'trophy', 'love', 'party', 'clap', 'rocket'];
 export const DAILY_KUDOS_CAP = 100;   // kudos from celebrations, per user per Tehran day
 export const MEGAS_PER_DAY = 3;
 export const FIRST_WINDOW_MS = 3600_000;

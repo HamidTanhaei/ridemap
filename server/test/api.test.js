@@ -150,3 +150,23 @@ test('share page', async () => {
   const r = await app.inject({ method: 'GET', url: '/u/sara' });
   assert.equal(r.statusCode, 200); assert.match(r.body, /ridemap:\/\/u\/sara/);
 });
+
+test('friend lists carry km this week, streak, last badge; nudges once a day', async () => {
+  const mina = await register('mina', 'Mina');
+  await call('POST', `/v1/follows/${mina.id}`, undefined, sara.token);
+  const day = 86400_000;
+  const rides = [0, 1, 2].map((k) => ({ id: `m${k}`, startAt: clock - k * day - 3600_000, endAt: clock - k * day - 1800_000, distanceM: 10_000, movingS: 1800 }));
+  assert.equal((await call('POST', '/v1/rides/batch', rides, mina.token)).status, 200);
+  await call('POST', '/v1/trophies/batch', [{ trophyId: 'dist-10', earnedAt: clock - day }], mina.token);
+  const f = (await call('GET', '/v1/me/following', undefined, sara.token)).body.users.find((u) => u.handle === 'mina');
+  assert.equal(f.kmWeek, 30);
+  assert.equal(f.streak, 3);
+  assert.equal(f.lastTrophy.id, 'dist-10');
+  assert.ok(f.lastRideAt);
+  assert.equal((await call('POST', `/v1/nudges/${mina.id}`, undefined, sara.token)).body.nudged, true);
+  assert.equal((await call('POST', `/v1/nudges/${mina.id}`, undefined, sara.token)).body.already, true);
+  const inbox = (await call('GET', '/v1/inbox', undefined, mina.token)).body.items;
+  assert.ok(inbox.some((i) => i.kind === 'nudge' && i.from.handle === 'sara'));
+  // new reaction kinds from the redesigned picker
+  assert.equal((await call('POST', '/v1/cheers', { ownerId: mina.id, trophyId: 'dist-10', reaction: 'love' }, sara.token)).status, 200);
+});
