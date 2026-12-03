@@ -25,7 +25,7 @@ const bad = (code, msg) => new HttpError(400, code, msg);
 export function buildApp({ db, secret, now = () => Date.now(), logger = false, publicOrigin = '' }) {
   if (!secret) throw new Error('secret required');
   const app = Fastify({ logger, bodyLimit: 1_000_000 });
-  app.register(cors, { origin: true });
+  app.register(cors, { origin: true, methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'], allowedHeaders: ['content-type', 'authorization'], maxAge: 86400 });
   const q = (sql, params) => db.query(sql, params).then((r) => r.rows);
   const one = async (sql, params) => (await q(sql, params))[0] || null;
   const ts = (ms = now()) => new Date(ms).toISOString();
