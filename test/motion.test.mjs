@@ -16,10 +16,15 @@ const step = (kmh, jitter, doppler) => {
 for (const doppler of [true, false]) {
   m.reset('moving'); rec = true; events = []; t = 0;
   for (let i = 0; i < 60; i++) step(18, 0.5, doppler);
-  for (let i = 0; i < 10; i++) step(0, 4, doppler);   // short stop at a light: no end
+  for (let i = 0; i < 50; i++) step(0, 4, doppler);   // stop at a light (50 s): no countdown, no end
+  if (m.countdown(t) !== null) throw new Error('countdown must stay hidden during the first minute of a stop');
   for (let i = 0; i < 20; i++) step(18, 0.5, doppler);
-  for (let i = 0; i < 40; i++) step(0, 4, doppler);   // long stop → ride ends
+  for (let i = 0; i < 70; i++) step(0, 4, doppler);   // 70 s stopped: countdown visible, ride still on
+  if (!(m.countdown(t) > 0) || !rec) throw new Error('countdown should be running after 1 min stopped');
+  for (let i = 0; i < 30; i++) step(0, 4, doppler);   // → ride ends at ~90 s
   for (let i = 0; i < 30; i++) step(4.5, 2, doppler); // walking the bike → still stopped
   for (let i = 0; i < 30; i++) step(18, 0.5, doppler); // ride again → new ride
   console.log(doppler ? 'doppler' : 'no-doppler', events.join(' | '));
 }
+if (!events.some((e) => e.includes('stopped'))) throw new Error('ride never auto-ended');
+console.log('motion tests passed');

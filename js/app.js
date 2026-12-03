@@ -276,7 +276,7 @@ async function startSource() {
 
 // ---------- recording ----------
 // Auto mode runs from the user's Start until the user's own Finish. In between, a stop of
-// STOP_GRACE_MS ends the ride where the rider stopped, and riding off again starts a new one.
+// STOP_QUIET_MS (1 min, nothing shown) + STOP_GRACE_MS (countdown) ends the ride where the rider stopped; riding off again starts a new one.
 let autoMode = false;
 const motion = new MotionDetector();
 let stopAt = null; // GPS time of the last point before the rider stopped

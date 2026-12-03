@@ -9,7 +9,8 @@ import { haversine } from './geo.js';
 
 export const STOP_KMH = 6;
 export const MOVE_KMH = 9;
-export const STOP_GRACE_MS = 30000;   // stopped this long → ride ends
+export const STOP_QUIET_MS = 60000;   // stopped this long before the countdown even appears (traffic lights, short breaks)
+export const STOP_GRACE_MS = 30000;   // then this countdown → ride ends (cut back to where the rider stopped)
 export const START_CONFIRM_MS = 4000; // moving this long → new ride starts
 
 export class MotionDetector {
@@ -76,7 +77,7 @@ export class MotionDetector {
 
   // Called from fixes and from a 1 s timer (no fixes arrive while standing still on some phones).
   tick(now, recording) {
-    if (recording && this.state === 'stopping' && now - this.stopDetectedAt >= STOP_GRACE_MS) {
+    if (recording && this.state === 'stopping' && now - this.stopDetectedAt >= STOP_QUIET_MS + STOP_GRACE_MS) {
       this.state = 'stopped';
       return 'stopped';
     }
@@ -86,7 +87,9 @@ export class MotionDetector {
   // 0..1 progress of the auto-finish countdown
   countdown(now) {
     if (this.state !== 'stopping') return null;
-    return Math.min(1, (now - this.stopDetectedAt) / STOP_GRACE_MS);
+    const held = now - this.stopDetectedAt - STOP_QUIET_MS;
+    if (held < 0) return null; // the first minute of a stop shows nothing
+    return Math.min(1, held / STOP_GRACE_MS);
   }
 
   // Fixes since the rider set off, to seed the new ride.
