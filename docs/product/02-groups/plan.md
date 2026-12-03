@@ -1,6 +1,6 @@
 # 02 — Friends, groups, badge celebrations and challenges (online features)
 
-**Status:** Milestone 1 shipped 2026-12-02 (server + friends + celebrations) · groups, leaderboards, challenges next
+**Status:** Milestone 1 shipped 2026-12-02 (server + friends + celebrations) · redesigned to the "Kudos celebration screens" design in v1.0.37 (2026-12-03; adds Nudge + friend activity stats) · groups, leaderboards, challenges next
 **Owner:** Hamid · **App:** RideMap (web + Android APK) · **New:** `server/` (Node + Postgres)
 
 ## 1. Problem
