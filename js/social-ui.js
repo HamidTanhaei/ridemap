@@ -1,6 +1,6 @@
 // Friends + celebrations UI: profile setup, my profile (QR / share / lists), friend profiles,
 // and the two open-app modals ("friends earned badges → Celebrate", "your friends celebrated you").
-import { api, account, signedIn, register, recover, handleAvailable, updateLocalProfile, queueRides, queueTrophies, flush, SHARE_BASE } from './api.js';
+import { api, account, signedIn, register, recover, login, handleAvailable, updateLocalProfile, queueRides, queueTrophies, flush, SHARE_BASE } from './api.js';
 import { TROPHY_BY_ID, TROPHIES } from './awards.js';
 import { medalSVG, badgeURL, RIBBONS, TIER_NAMES } from './medals.js';
 import { playReaction, rollUp, REACTION_EMOJI } from './fx.js';
@@ -21,6 +21,7 @@ const P = {
   love: 'M12 21s-8-4.9-8-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8C20 16.1 12 21 12 21z',
   sparkle: 'M12 2l2 5.5L19.5 9.5 14 11.5 12 17l-2-5.5L4.5 9.5 10 7.5zM19 14l1 2.6 2.6 1-2.6 1L19 21.2l-1-2.6-2.6-1 2.6-1z',
   popper: 'M3.5 21 8.6 6.8l8.6 8.6L3.5 21zM14 2.5c.8 1.8.4 3.4-1 4.4l-1-1c.8-.6 1-1.4.5-2.6l1.5-.8zM21.5 10c-1.8-.8-3.4-.4-4.4 1l1 1c.6-.8 1.4-1 2.6-.5l.8-1.5zM18 2l1 2.4 2.4 1-2.4 1L18 8.8l-1-2.4-2.4-1 2.4-1z',
+  padlock: 'M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm3 0h4V7a2 2 0 0 0-4 0v3zm2 4a1.6 1.6 0 0 0-.8 3V19h1.6v-2a1.6 1.6 0 0 0-.8-3z',
   key: 'M8 3a5 5 0 0 1 4.6 7H22v4h-2v3h-3v-3h-2v3h-3v-3.4A5 5 0 1 1 8 3zm0 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
   people: 'M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM1.5 21c0-4.2 3.3-6.5 7.5-6.5s7.5 2.3 7.5 6.5zM16 4.2a4 4 0 0 1 0 7.6c3.6.6 6.5 2.9 6.5 9.2h-4.2',
 };
@@ -30,6 +31,7 @@ const S = {  // stroked
   link: ['M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1', 2.8], search: ['M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-3.5-3.5', 2.6],
   bike: ['M6 13.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM18 13.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM6 17l4-8h5l3 8M10 9h-2M15 9l1-3h2', 3],
   bell: ['M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4', 2.8], lock: ['M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V8a4 4 0 0 1 8 0v3', 2.4],
+  eye: ['M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z', 2.4],
   qr: ['M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 18v3', 2.2],
 };
 const ic = (name, size = 20, extra = '') => P[name]
@@ -101,7 +103,7 @@ export function socialHomeHTML() {
       <div class="kd-home-stack">${demo.map((u) => av(u, 44)).join('')}</div>
       <b class="kd-h2">Ride with friends</b><p>Follow friends, celebrate their badges, earn Kudos and compete.</p>
       <button class="kd-btn lime md" data-act="soc-setup" style="width:100%">CREATE YOUR PROFILE</button>
-      <button class="kd-link" data-act="soc-recover">I already have a profile</button></div>`;
+      <button class="kd-link" data-act="soc-recover">I already have a profile · Sign in</button></div>`;
   }
   const a = account(), s = me?.social;
   return `<h3 class="act-h">Friends</h3><button class="kd-home" data-act="soc-me">
@@ -130,7 +132,8 @@ export async function renderSocialView(el, v, setTitle) {
   const [, kind, arg] = v.match(/^social:([a-z]+):?(.*)$/) || [];
   setExtra(null, null);
   if (kind === 'setup') { setTitle('Your profile'); el.innerHTML = setupHTML(); return wireSetup(el); }
-  if (kind === 'recover') { setTitle('Restore profile'); el.innerHTML = recoverHTML(); return; }
+  if (kind === 'recover') { setTitle('Sign in'); el.innerHTML = recoverHTML(); return; }
+  if (kind === 'password') { setTitle('Password'); el.innerHTML = '<div class="soc-loading"><i></i></div>'; await refreshMe(); el.innerHTML = passwordHTML(); return; }
   if (kind === 'code') { setTitle('Save your code'); el.innerHTML = codeHTML(arg); return; }
   el.innerHTML = '<div class="soc-loading"><i></i></div>';
   try {
@@ -154,6 +157,8 @@ function setupHTML() {
     <label class="kd-form-lbl">Name<span class="kd-field"><input id="soc-name" maxlength="40" placeholder="Your name" autocomplete="name"></span></label>
     <label class="kd-form-lbl">Username<span class="kd-field"><span class="pre">@</span><input id="soc-handle" maxlength="20" placeholder="username" autocapitalize="none" autocomplete="off" spellcheck="false"></span>
       <small id="soc-handle-msg" class="kd-hint">Letters, numbers, _ and . (3–20)</small></label>
+    <label class="kd-form-lbl">Password<span class="kd-field"><input id="soc-pw" type="password" maxlength="128" placeholder="At least 6 characters" autocomplete="new-password"><button type="button" class="kd-eye" data-act="soc-eye" aria-label="Show password">${ic('eye', 20)}</button></span>
+      <small class="kd-hint">You’ll use your username + password to sign in on a new phone.</small></label>
     <p class="kd-hint" style="margin:0 4px">Your rides stay on your phone. Friends only see ride totals (distance, time, climb) and your badges — never your GPS route.</p>
     <div class="kd-spacer"></div>
     <button class="kd-btn lime" data-act="soc-create">CREATE PROFILE</button></div>`;
@@ -183,11 +188,31 @@ function repaintAvatars(el) {
 }
 function recoverHTML() {
   return `<div class="kd-page soc-form">
-    <p class="kd-p" style="margin:0 4px">Moving to a new phone? Enter your username and the secret key you saved when you created your profile.</p>
-    <label class="kd-form-lbl">Username<span class="kd-field"><span class="pre">@</span><input id="rec-handle" autocapitalize="none" autocomplete="off"></span></label>
-    <label class="kd-form-lbl">Secret key<span class="kd-field"><input id="rec-code" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off"></span></label>
+    <p class="kd-p" style="margin:0 4px">New phone? Sign in with your username and password — your Kudos, friends and badges come with you.</p>
+    <label class="kd-form-lbl">Username<span class="kd-field"><span class="pre">@</span><input id="rec-handle" autocapitalize="none" autocomplete="username"></span></label>
+    <label class="kd-form-lbl" id="rec-pw-row">Password<span class="kd-field"><input id="rec-pw" type="password" maxlength="128" placeholder="Your password" autocomplete="current-password"><button type="button" class="kd-eye" data-act="soc-eye" aria-label="Show password">${ic('eye', 20)}</button></span></label>
+    <label class="kd-form-lbl hidden" id="rec-code-row">Secret key<span class="kd-field"><input id="rec-code" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off"></span>
+      <small class="kd-hint">The code shown when you created your profile (before passwords existed).</small></label>
+    <button class="kd-link" style="align-self:flex-start;padding:0 4px" data-act="soc-use-code">Made your profile before passwords? Use your secret key</button>
     <div class="kd-spacer"></div>
-    <button class="kd-btn lime" data-act="soc-do-recover">RESTORE</button></div>`;
+    <button class="kd-btn lime" data-act="soc-do-recover">SIGN IN</button></div>`;
+}
+function passwordHTML() {
+  const has = !!me?.user?.hasPassword;
+  return `<div class="kd-page soc-form">
+    <div class="kd-spacer"></div>
+    <section class="kd-hero-card kd-glass">
+      <div class="kd-hero-ico"><i class="kd-rays" style="--r:200px"></i><div class="kd-tile-ico">${ic('padlock', 50, 'stroke="#9A5314" stroke-width="0.8" stroke-linejoin="round"')}</div></div>
+      <h2 class="kd-h2">${has ? 'Change password' : 'Set a password'}</h2>
+      <p class="kd-p">${has ? 'Enter your current password, then the new one.' : 'Sign in on a new phone with <b>@' + esc(account().handle) + '</b> and this password — no codes to keep.'}</p>
+      <div style="display:flex;flex-direction:column;gap:10px;width:100%;margin-top:18px">
+        ${has ? `<span class="kd-field"><input id="pw-current" type="password" maxlength="128" placeholder="Current password" autocomplete="current-password"><button type="button" class="kd-eye" data-act="soc-eye" aria-label="Show password">${ic('eye', 20)}</button></span>` : ''}
+        <span class="kd-field"><input id="pw-new" type="password" maxlength="128" placeholder="New password (6+ characters)" autocomplete="new-password"><button type="button" class="kd-eye" data-act="soc-eye" aria-label="Show password">${ic('eye', 20)}</button></span>
+        <span class="kd-field"><input id="pw-again" type="password" maxlength="128" placeholder="Type it again" autocomplete="new-password"><button type="button" class="kd-eye" data-act="soc-eye" aria-label="Show password">${ic('eye', 20)}</button></span>
+      </div>
+    </section>
+    <div class="kd-spacer"></div>
+    <button class="kd-btn lime" data-act="soc-save-pw">SAVE PASSWORD</button></div>`;
 }
 function codeHTML(code) {
   const parts = String(code).split('-');
@@ -223,8 +248,13 @@ const searchHTML = () => `<label class="kd-field">${ic('search', 20, 'style="col
   <div id="soc-results"></div>`;
 const pauseHTML = () => `<label class="kd-switch kd-glass"><span><b>Pause celebration pop-ups</b><small>You’ll still get Kudos</small></span>
   <input type="checkbox" role="switch" id="soc-pause" ${me?.user?.celebrationsPaused ? 'checked' : ''}><span class="tg"></span></label>`;
+const passwordRowHTML = () => me?.user?.hasPassword
+  ? `<button class="kd-row kd-glass" data-act="soc-password"><span class="kd-coin gold" style="--c:42px">${ic('padlock', 22)}</span>
+      <div class="kd-who"><span class="name">Password</span><span class="sub">Change the password you sign in with</span></div></button>`
+  : `<button class="kd-row hot" data-act="soc-password"><span class="kd-coin gold" style="--c:42px">${ic('padlock', 22)}</span>
+      <div class="kd-who"><span class="name">Set a password</span><span class="sub" style="white-space:normal">So you can sign in on a new phone</span></div></button>`;
 function myProfileHTML() {
-  return `<div class="kd-page">${profileCardHTML()}${qrCardHTML()}${pauseHTML()}</div>`;
+  return `<div class="kd-page">${profileCardHTML()}${qrCardHTML()}${passwordRowHTML()}${pauseHTML()}</div>`;
 }
 
 // what a friend's row says under their name
@@ -253,9 +283,9 @@ async function friendsHTML() {
   const [, following, followers, pending] = await Promise.all([refreshMe(), api('GET', '/v1/me/following'), api('GET', '/v1/me/followers'), api('GET', '/v1/me/pending').catch(() => null)]);
   friendData = { following: following.users, followers: followers.users, pending };
   if (!following.users.length && !followers.users.length) {
-    return `<div class="kd-page">${profileCardHTML()}${qrCardHTML()}${searchHTML()}
+    return `<div class="kd-page">${profileCardHTML()}${me?.user?.hasPassword ? '' : passwordRowHTML()}${qrCardHTML()}${searchHTML()}
       <div class="kd-empty"><div><h3>Following · 0</h3><p>Follow riders to see their badges and celebrate them.</p></div>
-        <div><h3>Followers · 0</h3><p>Share your link so friends can follow you.</p></div></div>${pauseHTML()}</div>`;
+        <div><h3>Followers · 0</h3><p>Share your link so friends can follow you.</p></div></div>${me?.user?.hasPassword ? passwordRowHTML() : ''}${pauseHTML()}</div>`;
   }
   setExtra('qr', 'soc-qr');
   return `<div class="kd-page" id="kd-friends">${friendsBody()}</div>`;
@@ -267,7 +297,7 @@ function friendsBody() {
   const list = [...(tab === 'friends' ? friends : tab === 'following' ? following : followers)].sort((a, b) => recent(b) - recent(a));
   const fresh = (pending?.friendBadges || []).filter((b, i, all) => all.findIndex((x) => x.user.id === b.user.id) === i).slice(0, 4);
   const empty = { friends: 'Friends are people you follow who follow you back.', following: 'Follow riders to see their badges and celebrate them.', followers: 'Share your link so friends can follow you.' }[tab];
-  return `<div class="kd-seg">${[['friends', `Friends · ${friends.length}`], ['following', 'Following'], ['followers', 'Followers']]
+  return `${me?.user?.hasPassword ? '' : passwordRowHTML()}<div class="kd-seg">${[['friends', `Friends · ${friends.length}`], ['following', 'Following'], ['followers', 'Followers']]
       .map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="soc-tab" data-tab="${k}">${l}</button>`).join('')}</div>
     ${searchHTML()}
     ${fresh.length ? `<h2 class="kd-label">New badges to celebrate <span class="n">${fresh.length}</span></h2>
@@ -329,17 +359,56 @@ export async function onSocialClick(t) {
       const handle = hIn.value || hIn.placeholder;
       if (!displayName) return host.toast('Add your name.');
       if (!/^[a-z0-9_.]{3,20}$/.test(handle)) return host.toast('Username: 3–20 letters, numbers, _ or .');
+      const password = root.querySelector('#soc-pw').value;
+      if (password.length < 6) return host.toast('Password: at least 6 characters.');
       const avatar = root.querySelector('.kd-colors .on')?.dataset.av || 'c0';
-      const r = await register({ displayName, handle, avatar });
+      await register({ displayName, handle, avatar, password });
       queueRides(host.rides()); queueTrophies(host.awards().earned); flush();
-      host.openView(`social:code:${r.recoveryCode}`, { replace: true });
+      host.openView('social:me', { replace: true });
+      host.toast(`Welcome, ${displayName}! 🎉`);
     }); break;
     case 'soc-do-recover': await run(async () => {
       const root = t.closest('.soc-form');
-      const r = await recover({ handle: root.querySelector('#rec-handle').value.trim().toLowerCase(), recoveryCode: root.querySelector('#rec-code').value });
+      const handle = root.querySelector('#rec-handle').value.trim().replace(/^@/, '').toLowerCase();
+      if (!handle) return host.toast('Enter your username.');
+      const useCode = !root.querySelector('#rec-code-row').classList.contains('hidden');
+      try {
+        if (useCode) await recover({ handle, recoveryCode: root.querySelector('#rec-code').value });
+        else await login({ handle, password: root.querySelector('#rec-pw').value });
+      } catch (e) {
+        if (e.code === 'bad_login' || e.code === 'bad_recovery') return host.toast(useCode ? 'Wrong username or secret key.' : 'Wrong username or password.');
+        if (e.code === 'no_password') { root.querySelector('[data-act="soc-use-code"]').click(); return host.toast('This profile has no password yet — use your secret key once, then set a password.'); }
+        if (e.code === 'locked') return host.toast('Too many tries. Wait 15 minutes and try again.');
+        throw e;
+      }
       queueRides(host.rides()); queueTrophies(host.awards().earned); flush();
-      host.openView(`social:code:${r.recoveryCode}`, { replace: true });
-      host.toast('Welcome back! Here is your NEW secret key.');
+      if (useCode) { host.openView('social:password', { replace: true }); host.toast('Welcome back! Now set a password.'); }
+      else { host.openView('social:me', { replace: true }); host.toast('Welcome back! 🎉'); }
+    }); break;
+    case 'soc-use-code': {
+      const root = t.closest('.soc-form');
+      const code = root.querySelector('#rec-code-row').classList.toggle('hidden') === false;
+      root.querySelector('#rec-pw-row').classList.toggle('hidden', code);
+      t.textContent = code ? 'Use your password instead' : 'Made your profile before passwords? Use your secret key';
+      break;
+    }
+    case 'soc-password': host.openView('social:password'); break;
+    case 'soc-eye': {
+      const inp = t.parentElement.querySelector('input');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+      t.classList.toggle('on', inp.type === 'text');
+      break;
+    }
+    case 'soc-save-pw': await run(async () => {
+      const root = t.closest('.soc-form');
+      const pw = root.querySelector('#pw-new').value, again = root.querySelector('#pw-again').value;
+      if (pw.length < 6) return host.toast('Password: at least 6 characters.');
+      if (pw !== again) return host.toast('The two passwords don’t match.');
+      try { await api('POST', '/v1/me/password', { password: pw, current: root.querySelector('#pw-current')?.value }); }
+      catch (e) { if (e.code === 'bad_current') return host.toast('Current password is wrong.'); throw e; }
+      await refreshMe();
+      host.toast('Password saved ✓');
+      host.back();
     }); break;
     case 'soc-copy': await navigator.clipboard?.writeText(t.dataset.text).catch(() => {}); host.toast('Copied.'); break;
     case 'soc-share-link': await run(async () => {

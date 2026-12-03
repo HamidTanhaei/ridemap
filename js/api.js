@@ -44,9 +44,9 @@ export async function api(method, path, body) {
 
 const newDeviceKey = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
 
-export async function register({ displayName, handle, avatar }) {
+export async function register({ displayName, handle, avatar, password }) {
   const deviceKey = newDeviceKey();
-  const r = await raw('POST', '/v1/auth/register', { displayName, handle, avatar, deviceKey });
+  const r = await raw('POST', '/v1/auth/register', { displayName, handle, avatar, deviceKey, password });
   saveAccount({ userId: r.user.id, deviceKey, token: r.token, tokenAt: Date.now(), ...r.user });
   return r; // includes recoveryCode (shown once)
 }
@@ -54,6 +54,14 @@ export async function register({ displayName, handle, avatar }) {
 export async function recover({ handle, recoveryCode }) {
   const deviceKey = newDeviceKey();
   const r = await raw('POST', '/v1/auth/recover', { handle, recoveryCode, deviceKey });
+  saveAccount({ userId: r.user.id, deviceKey, token: r.token, tokenAt: Date.now(), ...r.user });
+  return r;
+}
+
+// sign in on a new phone with username + password
+export async function login({ handle, password }) {
+  const deviceKey = newDeviceKey();
+  const r = await raw('POST', '/v1/auth/login', { handle, password, deviceKey });
   saveAccount({ userId: r.user.id, deviceKey, token: r.token, tokenAt: Date.now(), ...r.user });
   return r;
 }

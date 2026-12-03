@@ -19,6 +19,9 @@ const checkSecret = (s, stored) => {
 };
 const recoveryCode = () => randomBytes(10).toString('base64url').toUpperCase().replace(/[^A-Z0-9]/g, 'X').slice(0, 12).replace(/(.{4})(?!$)/g, '$1-');
 
+const PASSWORD_MIN = 6, PASSWORD_MAX = 128;
+const validPassword = (pw) => typeof pw === 'string' && pw.length >= PASSWORD_MIN && pw.length <= PASSWORD_MAX;
+
 class HttpError extends Error { constructor(status, code, message) { super(message || code); this.status = status; this.code = code; } }
 const bad = (code, msg) => new HttpError(400, code, msg);
 
@@ -89,17 +92,21 @@ ${u ? `<a href="ridemap://u/${esc(u.handle)}" style="display:inline-block;margin
   app.post('/v1/auth/register', {
     schema: { body: { type: 'object', required: ['displayName', 'handle', 'deviceKey'], properties: {
       displayName: { type: 'string', minLength: 1, maxLength: 40 }, handle: { type: 'string' },
-      avatar: { type: 'string', maxLength: 16 }, deviceKey: { type: 'string', minLength: 32, maxLength: 200 } } } },
+      avatar: { type: 'string', maxLength: 16 }, deviceKey: { type: 'string', minLength: 32, maxLength: 200 },
+      password: { type: 'string', maxLength: PASSWORD_MAX } } } },
   }, async (req) => {
-    const { displayName, deviceKey } = req.body;
+    const { displayName, deviceKey, password } = req.body;
+    if (password != null && !validPassword(password)) throw bad('password', `Password: at least ${PASSWORD_MIN} characters`);
     const handle = req.body.handle.toLowerCase();
     if (!HANDLE_RE.test(handle)) throw bad('handle_format', 'Handle: 3–20 letters, numbers, _ or .');
     if (await one('select 1 from users where handle=$1', [handle])) throw new HttpError(409, 'handle_taken');
     const code = recoveryCode();
-    const u = await one(`insert into users (handle, display_name, avatar, device_key_hash, recovery_hash, created_at, last_seen_at)
-      values ($1,$2,$3,$4,$5,$6,$6) returning *`, [handle, displayName.trim(), req.body.avatar || '🚲', hashSecret(deviceKey), hashSecret(code.replace(/-/g, '')), ts()]);
+    const u = await one(`insert into users (handle, display_name, avatar, device_key_hash, recovery_hash, password_hash, created_at, last_seen_at)
+      values ($1,$2,$3,$4,$5,$6,$7,$7) returning *`, [handle, displayName.trim(), req.body.avatar || 'c0', hashSecret(deviceKey), hashSecret(code.replace(/-/g, '')),
+      password ? hashSecret(password) : null, ts()]);
     await q('insert into user_social (user_id) values ($1)', [u.id]);
-    return { user: publicUser(u), token: tokenFor(u.id), recoveryCode: code };
+    // with a password there is no code to show; older clients without one still get the shown-once recovery code
+    return { user: publicUser(u), token: tokenFor(u.id), ...(password ? { hasPassword: true } : { recoveryCode: code }) };
   });
 
   app.post('/v1/auth/token', async (req) => {
@@ -119,6 +126,36 @@ ${u ? `<a href="ridemap://u/${esc(u.handle)}" style="display:inline-block;margin
     const next = recoveryCode();
     await q('update users set device_key_hash=$2, recovery_hash=$3 where id=$1', [u.id, hashSecret(deviceKey), hashSecret(next.replace(/-/g, ''))]);
     return { user: publicUser(u), token: tokenFor(u.id), recoveryCode: next };
+  });
+
+  // sign in on a new phone with username + password → this phone's device key becomes the account's key
+  const fails = new Map(); // handle → { n, until }: 8 wrong passwords lock the username for 15 minutes
+  const LOCK_N = 8, LOCK_MS = 15 * 60_000;
+  app.post('/v1/auth/login', async (req) => {
+    const { handle, password, deviceKey } = req.body || {};
+    const h = String(handle || '').toLowerCase();
+    const f = fails.get(h);
+    if (f && f.n >= LOCK_N && f.until > now()) throw new HttpError(429, 'locked', 'Too many tries. Wait 15 minutes and try again.');
+    if (String(deviceKey || '').length < 32) throw bad('device_key');
+    const u = await one('select * from users where handle=$1', [h]);
+    if (!u || !u.password_hash || !checkSecret(String(password || ''), u.password_hash)) {
+      const n = (f && f.until > now() ? f.n : 0) + 1;
+      fails.set(h, { n, until: now() + LOCK_MS });
+      throw new HttpError(401, u && !u.password_hash ? 'no_password' : 'bad_login', u && !u.password_hash ? 'This profile has no password yet — use your secret key.' : 'Wrong username or password.');
+    }
+    fails.delete(h);
+    await q('update users set device_key_hash=$2, last_seen_at=$3 where id=$1', [u.id, hashSecret(deviceKey), ts()]);
+    return { user: publicUser(u), token: tokenFor(u.id), hasPassword: true };
+  });
+
+  // set (first time) or change (needs the current one) the password from a signed-in phone
+  app.post('/v1/me/password', { onRequest: auth }, async (req) => {
+    const { password, current } = req.body || {};
+    if (!validPassword(password)) throw bad('password', `Password: at least ${PASSWORD_MIN} characters`);
+    const u = await one('select * from users where id=$1', [req.uid]);
+    if (u.password_hash && !checkSecret(String(current || ''), u.password_hash)) throw new HttpError(403, 'bad_current', 'Current password is wrong.');
+    await q('update users set password_hash=$2 where id=$1', [req.uid, hashSecret(password)]);
+    return { ok: true, hasPassword: true };
   });
 
   const socialStats = async (uid) => {
@@ -143,7 +180,7 @@ ${u ? `<a href="ridemap://u/${esc(u.handle)}" style="display:inline-block;margin
     if (!u) throw new HttpError(401, 'unauthorized');
     await q('update users set last_seen_at=$2 where id=$1', [req.uid, ts()]);
     const social = await socialStats(req.uid);
-    return { user: { ...publicUser(u), celebrationsPaused: u.celebrations_paused }, ...(await counts(req.uid)), social, socialProgress: socialProgress(social) };
+    return { user: { ...publicUser(u), celebrationsPaused: u.celebrations_paused, hasPassword: !!u.password_hash }, ...(await counts(req.uid)), social, socialProgress: socialProgress(social) };
   });
 
   app.patch('/v1/me', { onRequest: auth }, async (req) => {

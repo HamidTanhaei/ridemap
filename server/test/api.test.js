@@ -170,3 +170,32 @@ test('friend lists carry km this week, streak, last badge; nudges once a day', a
   // new reaction kinds from the redesigned picker
   assert.equal((await call('POST', '/v1/cheers', { ownerId: mina.id, trophyId: 'dist-10', reaction: 'love' }, sara.token)).status, 200);
 });
+
+test('passwords: register with one, log in on a new phone, lockout, set/change for old accounts', async () => {
+  const r = await call('POST', '/v1/auth/register', { displayName: 'Pia', handle: 'pia', deviceKey: key('pia'), password: 'pedal-pedal' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.recoveryCode, undefined);
+  assert.equal((await call('POST', '/v1/auth/register', { displayName: 'X', handle: 'shortpw', deviceKey: key('sp'), password: '123' })).status, 400);
+  const bad = await call('POST', '/v1/auth/login', { handle: 'pia', password: 'nope-nope', deviceKey: key('pia2') });
+  assert.equal(bad.status, 401);
+  const ok = await call('POST', '/v1/auth/login', { handle: 'PIA', password: 'pedal-pedal', deviceKey: key('pia2') });
+  assert.equal(ok.status, 200);
+  assert.ok(ok.body.token);
+  // the old phone's key no longer works, the new one does
+  assert.equal((await call('POST', '/v1/auth/token', { userId: ok.body.user.id, deviceKey: key('pia') })).status, 401);
+  assert.equal((await call('POST', '/v1/auth/token', { userId: ok.body.user.id, deviceKey: key('pia2') })).status, 200);
+  assert.equal((await call('GET', '/v1/me', undefined, ok.body.token)).body.user.hasPassword, true);
+  // lockout after 8 wrong tries, even with the right password
+  for (let i = 0; i < 8; i++) await call('POST', '/v1/auth/login', { handle: 'pia', password: 'wrong-' + i, deviceKey: key('pia3') });
+  assert.equal((await call('POST', '/v1/auth/login', { handle: 'pia', password: 'pedal-pedal', deviceKey: key('pia3') })).status, 429);
+  clock += 16 * 60_000;
+  assert.equal((await call('POST', '/v1/auth/login', { handle: 'pia', password: 'pedal-pedal', deviceKey: key('pia3') })).status, 200);
+  // an old (code-only) account sets its first password without a current one, then changing needs the current one
+  assert.equal((await call('POST', '/v1/auth/login', { handle: 'sara', password: 'whatever1', deviceKey: key('s9') })).body.error, 'no_password');
+  assert.equal((await call('POST', '/v1/me/password', { password: 'sara-rides' }, sara.token)).status, 200);
+  assert.equal((await call('POST', '/v1/me/password', { password: 'sara-rides2' }, sara.token)).status, 403);
+  assert.equal((await call('POST', '/v1/me/password', { password: 'sara-rides2', current: 'sara-rides' }, sara.token)).status, 200);
+  const s2 = await call('POST', '/v1/auth/login', { handle: 'sara', password: 'sara-rides2', deviceKey: key('sara') });
+  assert.equal(s2.status, 200);
+  sara.token = s2.body.token;
+});
