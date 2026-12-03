@@ -840,3 +840,39 @@ button.kd-row.hot { border-color: rgba(255,210,63,.45); }
 .fx-launch { animation: launch 1.6s cubic-bezier(.5,0,.75,0) forwards !important; }
 @keyframes launch { 0% { transform: translateY(0); } 10% { transform: translateY(8px) scale(.96); } 55% { transform: translateY(-120vh) scale(.7); opacity: 1; }
   56% { opacity: 0; transform: translateY(40px) scale(.5); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+
+/* ---------- intro tour (Pedal) ---------- */
+.tour { position: fixed; inset: 0; z-index: 1600; pointer-events: none; font-family: var(--kd-body); color: #F4F5F7; animation: kdfade .35s ease-out both; }
+.tour.out { opacity: 0; transition: opacity .3s; }
+.tour-dim { position: absolute; inset: 0; pointer-events: none; }
+.tour-hole { transition: x .35s cubic-bezier(.3,1.2,.4,1), y .35s cubic-bezier(.3,1.2,.4,1), width .35s, height .35s; }
+.tour-block { position: absolute; pointer-events: auto; background: transparent; }
+.tour-ring { position: absolute; pointer-events: none; box-shadow: 0 0 0 3px #C6F432, 0 0 24px 4px rgba(198,244,50,.6); animation: tourpulse 1.4s ease-in-out infinite; transition: all .35s cubic-bezier(.3,1.2,.4,1); }
+@keyframes tourpulse { 50% { box-shadow: 0 0 0 7px rgba(198,244,50,.55), 0 0 40px 10px rgba(198,244,50,.35); } }
+.tour-hand { position: absolute; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); animation: tourtap 1.2s ease-in-out infinite; transition: left .35s, top .35s; }
+@keyframes tourtap { 0%, 100% { transform: translate(14px, 22px) scale(1); } 45% { transform: translate(4px, 8px) scale(.9); } 55% { transform: translate(4px, 8px) scale(.9); } }
+.tour-bubble { position: absolute; left: 12px; right: 12px; display: flex; align-items: flex-end; gap: 4px; pointer-events: auto; transition: top .3s, bottom .3s; }
+.tour-bubble.at-bottom { bottom: calc(18px + var(--safe-b)); }
+.tour-bubble.at-top { top: calc(16px + var(--safe-t)); flex-direction: row; align-items: flex-start; }
+.tour-bubble.pop { animation: tourpop .45s cubic-bezier(.2,1.5,.4,1) both; }
+@keyframes tourpop { from { transform: translateY(16px) scale(.92); opacity: 0; } }
+.tour-pedal { width: 112px; height: 112px; flex: none; object-fit: contain; margin: -18px -14px -6px -6px; filter: drop-shadow(0 8px 14px rgba(0,0,0,.55)); z-index: 1; animation: pedalbob 2.6s ease-in-out infinite; }
+@keyframes pedalbob { 50% { transform: translateY(-5px) rotate(-2deg); } }
+.tour-say { flex: 1; min-width: 0; position: relative; border-radius: 22px; padding: 12px 14px 12px 22px;
+  background: linear-gradient(180deg, rgba(46,50,66,.96), rgba(24,26,36,.97)); border: 1px solid rgba(255,255,255,.2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 18px 40px rgba(0,0,0,.6); }
+.tour-name { font-family: var(--kd-disp); font-size: 13px; letter-spacing: .12em; color: #C6F432; margin-bottom: 2px; }
+.tour-text { font-size: 16px; line-height: 1.38; font-weight: 700; min-height: 44px; }
+.tour-text b { font-weight: 900; color: #fff; }
+.tour-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.tour-btns:empty { display: none; }
+.tour-name { display: flex; align-items: center; justify-content: space-between; }
+.tour-skip { pointer-events: auto; border: 0; background: none; color: #9CA0A8; font-family: var(--kd-body); font-size: 12.5px; font-weight: 800; letter-spacing: 0; padding: 2px 0 2px 10px; }
+.tour-card { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: calc(16px + var(--safe-t)) 20px calc(190px + var(--safe-b)); pointer-events: auto;
+  background: var(--kd-bg); }
+.tour.has-card .tour-dim, .tour.has-card .tour-ring, .tour.has-card .tour-hand { display: none; }
+.tour-reveal { width: min(358px, 100%); text-align: center; display: flex; flex-direction: column; align-items: center; animation: kdpop .5s cubic-bezier(.2,1.5,.4,1) both; }
+.tour-reveal .kd-btn { width: 100%; }
+body.demo-ride .rec-dot { background: #C6F432; }
+.start-btn.glow-once { animation: startglow 1.2s ease-in-out 4; }
+@keyframes startglow { 50% { box-shadow: 0 0 0 6px rgba(198,244,50,.5), 0 0 40px rgba(198,244,50,.6); transform: scale(1.04); } }

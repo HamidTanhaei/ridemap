@@ -49,6 +49,7 @@ export const TROPHIES = [
   T('rings-7', 'rings', 'silver', 'Ring Master', 7, 'Close all three rings on 7 days'),
   T('rings-30', 'rings', 'gold', 'Ring Legend', 30, 'Close all three rings on 30 days'),
 
+  T('rookie', 'special', 'special', 'Rookie', 1, 'Finish your first ride with Pedal (the intro)'),
   T('early-bird', 'special', 'special', 'Early Bird', 1, 'Ride 2 km or more, starting between 3:00 and 7:00'),
   T('night-owl', 'special', 'special', 'Night Owl', 1, 'Ride 2 km or more, starting between 22:00 and 3:00'),
   T('friday-4', 'special', 'special', 'Friday Rider', 4, 'Ride on 4 Fridays'),

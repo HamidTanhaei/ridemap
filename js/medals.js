@@ -12,7 +12,7 @@ const METALS = {
 export const RIBBONS = {
   distance: ['#fa114f', '#b30a38'], longride: ['#ff9f0a', '#c06f00'], climb: ['#34c759', '#1f8a3a'],
   explore: ['#00e0ff', '#0090b0'], streak: ['#ff6b00', '#c24400'], rings: ['#a6ff00', '#62a300'],
-  special: ['#bf5af2', '#7d2fb0'], weather: ['#64d2ff', '#2f8fc2'],
+  special: ['#bf5af2', '#7d2fb0'], weather: ['#64d2ff', '#2f8fc2'], team: ['#ff7ab8', '#e0368c'],
 };
 export const TIER_NAMES = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', platinum: 'Platinum', special: 'Special' };
 

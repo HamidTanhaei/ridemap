@@ -7,6 +7,7 @@ import { gtaStyle } from './gta-style.js';
 import { createMeasure, fmtDist, profileSVG } from './measure.js';
 import { rideClimb } from './elevation.js';
 import * as social from './social-ui.js';
+import * as intro from './intro.js';
 import { fetchWeather, createRainLayer, weatherText, weatherIcon } from './weather.js';
 import { computeAwards, newTrophies, TROPHY_BY_ID } from './awards.js';
 import { awardsHomeHTML, streakRecordsHTML, awardsGridHTML, trophyDetailHTML, trophyCard, shareCanvas, celebrationHTML, confetti, flameSVG } from './awards-ui.js';
@@ -449,6 +450,19 @@ async function saveRide({ id, start, end, points, distance }) {
   renderStats();
   celebrate(ride, before);
   social.onRideSaved(ride, awardsNow());
+  scheduleComeback();
+}
+
+// Comeback reminder: tomorrow at 18:00, re-planned after every ride (native only)
+async function scheduleComeback() {
+  if (!Notifs) return;
+  try {
+    await Notifs.cancel({ notifications: [{ id: 777001 }] }).catch(() => {});
+    const at = new Date(); at.setDate(at.getDate() + 1); at.setHours(18, 0, 0, 0);
+    const g = loadGoals();
+    await Notifs.schedule({ notifications: [{ id: 777001, title: 'Your streak is waiting 🔥',
+      body: `${g.km} km closes your Distance ring today. Pedal believes in you! 🚴`, schedule: { at, allowWhileIdle: true } }] });
+  } catch (e) { console.warn('comeback', e); }
 }
 
 // ---------- awards ----------
@@ -457,6 +471,8 @@ function awardsNow() {
   if (!awardsCache) {
     let soc = null;
     try { soc = JSON.parse(localStorage.getItem('ridemap-social')); } catch { /* none */ }
+    const rookieAt = intro.introState().rookieAt;
+    if (rookieAt) soc = { ...(soc || {}), trophies: [...(soc?.trophies || []), { id: 'rookie', earnedAt: rookieAt }] };
     awardsCache = computeAwards(rides, segments, loadGoals(), Date.now(), soc);
   }
   return awardsCache;
@@ -513,6 +529,11 @@ $('celebrate').addEventListener('click', (e) => {
   const t = e.target.closest('[data-act], [data-trophy]');
   if (!t) return;
   $('celebrate').classList.add('hidden');
+  if (!t.dataset.trophy) setTimeout(async () => {
+    const last = [...rides].sort((a, b) => a.start - b.start).at(-1);
+    await intro.maybeEpisode2(last);
+    await intro.maybeEpisode3();
+  }, 500);
   if (t.dataset.trophy) {
     sheetView = 'awards'; viewStack = ['home'];
     openView('trophy:' + t.dataset.trophy);
@@ -775,7 +796,7 @@ function homeHTML(days, goals) {
         <span class="act-count">${d.rides.length} ride${d.rides.length > 1 ? 's' : ''} ›</span></button>`;
     }
   }
-  h += `<div class="act-foot"><button data-act="export">Export backup</button><button data-act="import">Import backup</button><button data-act="clear" class="danger">Delete all</button></div>`;
+  h += `<div class="act-foot"><button data-act="intro">▶ Replay intro</button><button data-act="export">Export backup</button><button data-act="import">Import backup</button><button data-act="clear" class="danger">Delete all</button></div>`;
   return h;
 }
 
@@ -841,6 +862,7 @@ $('ride-list').addEventListener('click', async (e) => {
   if (act === 'share') return shareTrophy(t.dataset.trophy, t);
   if (!act && t.dataset.trophy) return openView('trophy:' + t.dataset.trophy);
   if (act === 'goals') { goalsOpen = !goalsOpen; return renderRideList(); }
+  if (act === 'intro') { $('sheet').classList.add('hidden'); return setTimeout(() => intro.playIntro({ replay: true }), 300); }
   if (act === 'export') return exportBackup();
   if (act === 'import') return $('inp-import').click();
   if (act === 'clear') return clearAll();
@@ -1112,7 +1134,7 @@ applyTheme('gta');
     rides: () => rides,
     awards: () => awardsNow(),
     shareTrophy,
-    busy: () => !!rec || autoMode || measure.active || !$('celebrate').classList.contains('hidden'),
+    busy: () => !!rec || autoMode || measure.active || !$('celebrate').classList.contains('hidden') || intro.tourActive(),
     openSheet: (v) => { viewStack = ['home']; sheetView = v; renderRideList(); $('sheet').classList.remove('hidden'); },
     onSocial: (data) => {
       localStorage.setItem('ridemap-social', JSON.stringify(data));
@@ -1124,6 +1146,28 @@ applyTheme('gta');
       Notifs.schedule({ notifications: lines.slice(-3).map(([title, body], k) => ({ id: (Date.now() % 2e9) + k, title, body })) }).catch(() => {});
     },
   });
+  intro.initIntro({
+    map, L, gl: () => gtaLayer,
+    center: () => (lastFix && Date.now() - lastFix.t < 600000 ? [lastFix.lat, lastFix.lon] : null),
+    isBusy: () => !!rec || autoMode || measure.active || !$('celebrate').classList.contains('hidden') || !!document.querySelector('.soc-modal'),
+    openActivity: () => { sheetView = 'home'; viewStack = []; goalsOpen = false; renderRideList(); $('sheet').classList.remove('hidden'); },
+    closeSheet: () => $('sheet').classList.add('hidden'),
+    rideCount: () => rides.length,
+    signedIn: () => !!JSON.parse(localStorage.getItem('ridemap-account') || 'null')?.userId,
+    grantRookie: () => {
+      const s = intro.introState();
+      if (!s.rookieAt) localStorage.setItem('ridemap-intro', JSON.stringify({ ...s, rookieAt: Date.now() }));
+      markSeen(['rookie']); awardsCache = null; renderStats();
+      social.onAwardsChanged?.(awardsNow());
+    },
+    scheduleComeback,
+  });
+  window.ridemap.playIntro = (o) => intro.playIntro(o);
+  window.ridemap.episode2 = () => intro.maybeEpisode2([...rides].at(-1));
+  window.ridemap.episode3 = () => intro.maybeEpisode3();
+  // first launch: the intro movie (once); otherwise maybe the Friends episode
+  if (!intro.introState().doneAt) setTimeout(() => intro.playIntro(), 1500);
+  else setTimeout(() => intro.maybeEpisode3(), 2500);
   setTimeout(() => social.checkPending(), 3000);
   const linkUser = new URLSearchParams(location.search).get('u');
   if (linkUser) setTimeout(() => social.openProfileLink(linkUser), 800);

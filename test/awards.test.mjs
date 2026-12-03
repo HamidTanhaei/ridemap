@@ -1,6 +1,6 @@
 // Node tests for the awards engine: node test/awards.test.mjs
 import assert from 'node:assert/strict';
-import { computeAwards, trophyProgress, TROPHY_BY_ID, newTrophies } from '../js/awards.js';
+import { computeAwards, trophyProgress, TROPHY_BY_ID, newTrophies, TROPHIES } from '../js/awards.js';
 
 const goals = { km: 10, min: 30, newKm: 1 };
 const H = 3600000;
@@ -113,3 +113,12 @@ const pieces = (from, count) => Object.fromEntries(Array.from({ length: count },
 }
 
 console.log('awards tests passed');
+
+// every family renders in the Awards grid (regression: Team Spirit had no ribbon colour)
+{
+  const ui = await import('../js/awards-ui.js');
+  const res = computeAwards([], new Map(), { km: 10, min: 30, newKm: 1 }, Date.now(), { trophies: [{ id: 'rookie', earnedAt: Date.now() }, { id: 'cheer-10', earnedAt: Date.now() }] });
+  ui.awardsGridHTML(res); ui.awardsHomeHTML(res);
+  for (const t of TROPHIES) ui.trophyDetailHTML?.(t.id, res);
+  console.log('awards UI renders all families');
+}

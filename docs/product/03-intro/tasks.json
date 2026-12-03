@@ -1,0 +1,65 @@
+{
+  "feature": "03-intro",
+  "tasks": [
+    {
+      "id": "I0.1",
+      "title": "Pedal mascot art: 5 poses (Gemini) + Rookie badge, cut out to webp",
+      "status": "done"
+    },
+    {
+      "id": "I1.1",
+      "title": "tour.js engine: spotlight mask, blockers, pulse ring, bubble with typewriter + mascot, Skip, Next, wait-for-click on real element",
+      "status": "done"
+    },
+    {
+      "id": "I1.2",
+      "title": "Safe-area aware bubble placement (above/below hole, away from on-screen keys)",
+      "status": "done"
+    },
+    {
+      "id": "I2.1",
+      "title": "First-run script: opening fly-in, mission ghost ride, Start\u2192demo ride\u2192Finish, Rookie reveal",
+      "status": "done"
+    },
+    {
+      "id": "I2.2",
+      "title": "First-run script: Today pill \u2192 rings \u2192 goals \u2192 awards grid \u2192 close \u2192 measure \u2192 weather \u2192 ending",
+      "status": "done"
+    },
+    {
+      "id": "I2.3",
+      "title": "Rookie trophy in awards engine (given when intro done) + test",
+      "status": "done"
+    },
+    {
+      "id": "I3.1",
+      "title": "Episode 2 after the first real ride (km painted)",
+      "status": "done"
+    },
+    {
+      "id": "I3.2",
+      "title": "Episode 3 after 3 rides: Friends card \u2192 create profile / later",
+      "status": "done"
+    },
+    {
+      "id": "I3.3",
+      "title": "Comeback notification tomorrow 18:00, rescheduled after each ride (native)",
+      "status": "done"
+    },
+    {
+      "id": "I4.1",
+      "title": "Auto-start once (not while busy), Replay intro in Activity footer",
+      "status": "done"
+    },
+    {
+      "id": "I5.1",
+      "title": "Headless e2e: tap through every scene, screenshot each, review",
+      "status": "done"
+    },
+    {
+      "id": "I5.2",
+      "title": "Release APK, close-out docs",
+      "status": "in_progress"
+    }
+  ]
+}
