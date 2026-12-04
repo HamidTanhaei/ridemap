@@ -160,10 +160,46 @@ function renderRidden() {
     const s = segments.get(k);
     if (s) buckets[Math.min(c, 5)].push([s.a, s.b]);
   }
-  const opts = { renderer, lineCap: 'round', lineJoin: 'round', interactive: false };
+  // smoothFactor 0: Leaflet otherwise simplifies lines when zoomed out, which makes them look jagged
+  const opts = { renderer, lineCap: 'round', lineJoin: 'round', interactive: false, smoothFactor: 0 };
+  const zk = lineScale();
   for (let b = 1; b <= 5; b++)
-    if (buckets[b].length) L.polyline(buckets[b], { ...opts, color: T().colors[b], weight: WEIGHT[b], opacity: 0.95 }).addTo(riddenLayer);
+    if (buckets[b].length) {
+      const line = L.polyline(chains(buckets[b]), { ...opts, color: T().colors[b], weight: WEIGHT[b] * zk, opacity: 0.95 });
+      line._rmBucket = b;
+      line.addTo(riddenLayer);
+    }
   renderStats();
+}
+// Ridden lines get thinner as you zoom out, so nearby streets don't merge into blobs
+const lineScale = () => { const z = map.getZoom(); return z >= 16 ? 1 : z >= 15 ? 0.8 : z >= 14 ? 0.62 : z >= 13 ? 0.48 : 0.38; };
+map.on('zoomend', () => riddenLayer.eachLayer((l) => l._rmBucket && l.setStyle({ weight: WEIGHT[l._rmBucket] * lineScale() })));
+// Join road pieces that share an end point into longer polylines: one smooth stroke instead of
+// many short ones whose round caps pile up into beads and steps.
+function chains(pairs) {
+  const key = (p) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`;
+  const ends = new Map();
+  pairs.forEach((s, i) => { for (const p of s) { const k = key(p); if (!ends.has(k)) ends.set(k, []); ends.get(k).push(i); } });
+  const used = new Uint8Array(pairs.length), out = [];
+  const grow = (line, tail) => {
+    for (;;) {
+      const p = tail ? line[line.length - 1] : line[0];
+      const next = (ends.get(key(p)) || []).find((j) => !used[j]);
+      if (next == null) return;
+      used[next] = 1;
+      const [a, b] = pairs[next];
+      const q = key(a) === key(p) ? b : a;
+      if (tail) line.push(q); else line.unshift(q);
+    }
+  };
+  for (let i = 0; i < pairs.length; i++) {
+    if (used[i]) continue;
+    used[i] = 1;
+    const line = [pairs[i][0], pairs[i][1]];
+    grow(line, true); grow(line, false);
+    out.push(line);
+  }
+  return out;
 }
 
 function renderTraces() {
@@ -859,7 +895,7 @@ $('ride-list').addEventListener('click', async (e) => {
   const act = t.dataset.act;
   if (act === 'awards') return openView('awards');
   if (act === 'share') return shareTrophy(t.dataset.trophy, t);
-  if (!act && t.dataset.trophy) return openView('trophy:' + t.dataset.trophy);
+  if (!act && t.dataset.trophy) return openView('trophy:' + t.dataset.trophy, { replace: sheetView.startsWith('trophy:') });
   if (act === 'goals') { goalsOpen = !goalsOpen; return renderRideList(); }
   if (act === 'intro') { $('sheet').classList.add('hidden'); return setTimeout(() => intro.playIntro({ replay: true }), 300); }
   if (act === 'export') return exportBackup();
@@ -870,7 +906,9 @@ $('ride-list').addEventListener('click', async (e) => {
     $('sheet').classList.add('hidden');
     selectedRides = []; renderTraces();
     follow = false;
-    return dayview.showDay(sheetView, list, { autoplay: act === 'playday' });
+    return dayview.showDay(sheetView, list, { autoplay: act === 'playday',
+      // ✕ on the playback bar brings the rider back to the day they came from
+      onClose: (k) => { viewStack = ['home']; sheetView = k; renderRideList(); $('ride-list').scrollTop = 0; $('sheet').classList.remove('hidden'); } });
   }
   if (!act && t.dataset.day) {
     if (dailyStats(rides, segments).has(t.dataset.day)) openView(t.dataset.day);
@@ -1181,6 +1219,20 @@ applyTheme('gta');
   if (linkUser) setTimeout(() => social.openProfileLink(linkUser), 800);
   if (NATIVE) {
     const AppPlugin = registerPlugin('App');
+    // Android back key: close the top-most thing, step back inside the Activity sheet, otherwise leave the app
+    AppPlugin.addListener('backButton', () => {
+      const modal = document.querySelector('.soc-modal');
+      if (document.querySelector('.tour')) return document.querySelector('.tour-skip')?.click();
+      if (modal) return (modal.querySelector('[data-x], [data-later], [data-next]'))?.click();
+      if (!$('celebrate').classList.contains('hidden')) { $('celebrate').classList.add('hidden'); return; }
+      if (dayview.dayActive()) return document.getElementById('day-close')?.click();
+      if (measure.active) return $('measure-exit').click();
+      if (!$('sheet').classList.contains('hidden')) {
+        if (viewStack.length || sheetView !== 'home') return $('btn-back').click();
+        return $('btn-close-sheet').click();
+      }
+      AppPlugin.minimizeApp().catch(() => {});
+    }).catch(() => {});
     AppPlugin.addListener('appUrlOpen', ({ url }) => {
       const m = /^ridemap:\/\/u\/([a-z0-9_.]+)/i.exec(url) || /\/u\/([a-z0-9_.]+)/i.exec(url);
       if (m) social.openProfileLink(m[1]);

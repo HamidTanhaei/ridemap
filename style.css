@@ -892,6 +892,10 @@ body.demo-ride .rec-dot { background: #C6F432; }
 .day-btn.play:active { transform: translateY(2px); }
 .day-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.1); }
 .day-progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #C6F432, #5BD3F0); }
-body.day-mode .bottom, body.day-mode .measure-tools { display: none !important; }
+body.day-mode :is(.bottom, .measure-tools, #btn-rides, #cond, #weather-banner, .fab-col, .fab, .legend, .toast) { display: none !important; }
 body.day-playing .me-rider:not(.play) { opacity: 0; }
-.me-rider.play .me-halo { background: rgba(198,244,50,.35); animation: halo 1.6s ease-out infinite; }
+.pb-wheel { width: 46px; height: 46px; filter: drop-shadow(0 0 10px rgba(198,244,50,.7)) drop-shadow(0 3px 4px rgba(0,0,0,.6)); }
+.pb-wheel svg { display: block; }
+.pb-spokes { transform-origin: 24px 24px; }
+.pb-wheel.rolling .pb-spokes { animation: pbspin .7s linear infinite; }
+@keyframes pbspin { to { transform: rotate(360deg); } }
