@@ -894,8 +894,13 @@ body.demo-ride .rec-dot { background: #C6F432; }
 .day-progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #C6F432, #5BD3F0); }
 body.day-mode :is(.bottom, .measure-tools, #btn-rides, #cond, #weather-banner, .fab-col, .fab, .legend, .toast) { display: none !important; }
 body.day-playing .me-rider:not(.play) { opacity: 0; }
-.pb-wheel { width: 46px; height: 46px; filter: drop-shadow(0 0 10px rgba(198,244,50,.7)) drop-shadow(0 3px 4px rgba(0,0,0,.6)); }
-.pb-wheel svg { display: block; }
-.pb-spokes { transform-origin: 24px 24px; }
-.pb-wheel.rolling .pb-spokes { animation: pbspin .7s linear infinite; }
-@keyframes pbspin { to { transform: rotate(360deg); } }
+.pb-dot { position: relative; width: 44px; height: 44px; display: grid; place-items: center; }
+.pb-core { position: relative; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(180deg, #E4FF7A, #A8DC0A); border: 3px solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,.55); box-sizing: border-box; }
+.pb-pulse { position: absolute; inset: 0; border-radius: 50%; background: rgba(198,244,50,.45); animation: pbpulse 1.8s ease-out infinite; }
+@keyframes pbpulse { from { transform: scale(.6); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
+.pb-recenter { position: fixed; z-index: 1060; left: 50%; transform: translateX(-50%); bottom: calc(110px + var(--safe-b)); border: 0; border-radius: 999px;
+  padding: 10px 16px 10px 12px; display: flex; align-items: center; gap: 8px; color: #fff; font: 800 14px var(--kd-body); }
+.pb-recenter.hidden { display: none; }
+.day-btn.btn-basemap.active { color: #1F3300; background: #C6F432; }
+.fab.btn-basemap.active { color: #C6F432; }

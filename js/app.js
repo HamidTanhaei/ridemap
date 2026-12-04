@@ -94,6 +94,32 @@ function makeGtaLayer() {
   return gtaLayer;
 }
 
+// Satellite view (Esri World Imagery) with road/place labels on top; the choice is remembered.
+const satLayer = L.layerGroup([
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18,
+    attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' }),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18, opacity: 0.7 }),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18 }),
+]);
+let satellite = localStorage.getItem('ridemap-basemap') === 'sat';
+function applyBasemap() {
+  localStorage.setItem('ridemap-basemap', satellite ? 'sat' : 'map');
+  document.body.classList.toggle('sat', satellite);
+  if (satellite) {
+    if (gtaLayer && map.hasLayer(gtaLayer)) map.removeLayer(gtaLayer);
+    if (map.hasLayer(lightLayer)) map.removeLayer(lightLayer);
+    if (!map.hasLayer(satLayer)) satLayer.addTo(map);
+    satLayer.eachLayer((l) => l.bringToBack());
+  } else {
+    if (map.hasLayer(satLayer)) map.removeLayer(satLayer);
+    applyTheme('gta');
+if (satellite) applyBasemap();
+  }
+  document.querySelectorAll('.btn-basemap').forEach((b) => b.classList.toggle('active', satellite));
+}
+export function toggleBasemap() { satellite = !satellite; applyBasemap(); }
+window.ridemap.toggleBasemap = toggleBasemap;
+
 function applyTheme(name) {
   theme = THEMES[name] ? name : 'gta';
   localStorage.setItem('ridemap-theme', theme);
@@ -992,6 +1018,7 @@ $('btn-rides').onclick = () => { sheetView = 'home'; viewStack = []; goalsOpen =
 // tapping the map clears a ride highlight
 map.on('click', () => { if (!measure.active && selectedRides.length) { selectedRides = []; renderTraces(); } });
 $('btn-close-sheet').onclick = () => { $('sheet').classList.add('hidden'); if (goalsOpen) { goalsOpen = false; } };
+$('btn-basemap').onclick = () => toggleBasemap();
 $('btn-traces').onclick = () => {
   showTraces = !showTraces;
   $('btn-traces').classList.toggle('active', showTraces);
@@ -1205,7 +1232,7 @@ applyTheme('gta');
     },
     scheduleComeback,
   });
-  dayview.initDayView({ map, L, riddenLayer, renderer, fmtDay: fmtDayLong,
+  dayview.initDayView({ map, L, riddenLayer, renderer, fmtDay: fmtDayLong, toggleBasemap, isSat: () => satellite,
     setDayMode: (on) => document.body.classList.toggle('day-mode', on) });
   window.ridemap.showDay = (k, auto) => dayview.showDay(k, dailyStats(rides, segments).get(k)?.rides || [], { autoplay: auto });
   window.ridemap.playIntro = (o) => intro.playIntro(o);
