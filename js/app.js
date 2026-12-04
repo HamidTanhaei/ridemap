@@ -336,7 +336,7 @@ async function startSource() {
 
 // ---------- recording ----------
 // Auto mode runs from the user's Start until the user's own Finish. In between, a stop of
-// STOP_QUIET_MS (1 min, nothing shown) + STOP_GRACE_MS (countdown) ends the ride where the rider stopped; riding off again starts a new one.
+// STOP_QUIET_MS (3:30, nothing shown) + STOP_GRACE_MS (countdown) ends the ride where the rider stopped; riding off again starts a new one.
 let autoMode = false;
 const motion = new MotionDetector();
 let stopAt = null; // GPS time of the last point before the rider stopped
@@ -430,13 +430,35 @@ function onPosition(pos) {
 }
 
 // Small ring that empties while a stopped ride counts down to its automatic end.
+let alarmRung = false;
 function showCountdown(frac) {
   const el = $('autostop');
-  if (frac == null) { el.classList.add('hidden'); return; }
+  if (frac == null) { el.classList.add('hidden'); alarmRung = false; return; }
+  if (!alarmRung) { alarmRung = true; stopAlarm(); }
   el.classList.remove('hidden');
   const left = Math.max(0, Math.ceil((1 - frac) * STOP_GRACE_MS / 1000));
   $('autostop-s').textContent = left;
   $('autostop-ring').style.strokeDashoffset = String(frac * 100);
+}
+
+// After 3:30 standing still: alarm (sound + vibration + notification), then 30 s until the ride ends.
+let audioCtx = null;
+function stopAlarm() {
+  navigator.vibrate?.([400, 200, 400, 200, 400]);
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx.resume?.();
+    const t0 = audioCtx.currentTime;
+    for (let i = 0; i < 6; i++) { // three double-beeps
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'square'; o.frequency.value = i % 2 ? 1320 : 880;
+      const s = t0 + Math.floor(i / 2) * 0.7 + (i % 2) * 0.22;
+      g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.35, s + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.18);
+      o.connect(g).connect(audioCtx.destination); o.start(s); o.stop(s + 0.2);
+    }
+  } catch (e) { console.warn('alarm', e); }
+  // the notification makes a sound even when the screen is off
+  Notifs?.schedule({ notifications: [{ id: 777002, title: 'Still riding? 🚴', body: 'You’ve stopped for 3½ minutes — the ride ends in 30 seconds. Ride on to keep it going.' }] }).catch(() => {});
 }
 
 async function autoFinish() {

@@ -34,7 +34,7 @@ function showRecenter(on) { recenterBtn()?.classList.toggle('hidden', !on); }
 function recenter() {
   if (!play) return;
   play.returning = true;
-  H.map.flyTo(play.marker.getLatLng(), FOLLOW_ZOOM, { duration: 0.6 });
+  H.map.panTo(play.marker.getLatLng(), { animate: true, duration: 0.5 }); // keep the rider's zoom
   H.map.once('moveend', () => { if (play) { play.following = true; play.returning = false; } });
   showRecenter(false);
 }
@@ -144,7 +144,7 @@ function frame(now) {
   if (p.following) H.map.setView(pos, H.map.getZoom(), { animate: false });
   else if (performance.now() - p.lastTouch > RETURN_MS && !p.returning) {
     p.returning = true;
-    H.map.flyTo(pos, FOLLOW_ZOOM, { duration: 0.8 });
+    H.map.panTo(pos, { animate: true, duration: 0.6 }); // back to the bike, same zoom
     H.map.once('moveend', () => { if (play) { play.following = true; play.returning = false; } });
     showRecenter(false);
   }

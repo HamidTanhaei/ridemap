@@ -16,12 +16,12 @@ const step = (kmh, jitter, doppler) => {
 for (const doppler of [true, false]) {
   m.reset('moving'); rec = true; events = []; t = 0;
   for (let i = 0; i < 60; i++) step(18, 0.5, doppler);
-  for (let i = 0; i < 50; i++) step(0, 4, doppler);   // stop at a light (50 s): no countdown, no end
-  if (m.countdown(t) !== null) throw new Error('countdown must stay hidden during the first minute of a stop');
+  for (let i = 0; i < 200; i++) step(0, 4, doppler);   // stopped 3:20: no countdown, no end
+  if (m.countdown(t) !== null) throw new Error('countdown must stay hidden during the first 3:30 of a stop');
   for (let i = 0; i < 20; i++) step(18, 0.5, doppler);
-  for (let i = 0; i < 70; i++) step(0, 4, doppler);   // 70 s stopped: countdown visible, ride still on
-  if (!(m.countdown(t) > 0) || !rec) throw new Error('countdown should be running after 1 min stopped');
-  for (let i = 0; i < 30; i++) step(0, 4, doppler);   // → ride ends at ~90 s
+  for (let i = 0; i < 220; i++) step(0, 4, doppler);   // 3:40 stopped: countdown visible, ride still on
+  if (!(m.countdown(t) > 0) || !rec) throw new Error('countdown should be running after 3:30 stopped');
+  for (let i = 0; i < 30; i++) step(0, 4, doppler);   // → ride ends at ~4:00
   for (let i = 0; i < 30; i++) step(4.5, 2, doppler); // walking the bike → still stopped
   for (let i = 0; i < 30; i++) step(18, 0.5, doppler); // ride again → new ride
   console.log(doppler ? 'doppler' : 'no-doppler', events.join(' | '));

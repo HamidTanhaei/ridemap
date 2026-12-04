@@ -9,8 +9,8 @@ import { haversine } from './geo.js';
 
 export const STOP_KMH = 6;
 export const MOVE_KMH = 9;
-export const STOP_QUIET_MS = 60000;   // stopped this long before the countdown even appears (traffic lights, short breaks)
-export const STOP_GRACE_MS = 30000;   // then this countdown → ride ends (cut back to where the rider stopped)
+export const STOP_QUIET_MS = 210000;  // stopped 3:30 before anything happens (lights, shops, short breaks)
+export const STOP_GRACE_MS = 30000;   // then an alarm + 30 s countdown → ride ends (cut back to where the rider stopped)
 export const START_CONFIRM_MS = 4000; // moving this long → new ride starts
 
 export class MotionDetector {
