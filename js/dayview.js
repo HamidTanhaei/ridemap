@@ -103,8 +103,12 @@ function startPlayback() {
   const duration = Math.min(90000, Math.max(30000, (total / 1000) * 6000));
   const icon = L.divIcon({ className: 'me-wrap', html: MARKER_HTML, iconSize: [44, 44] });
   const marker = L.marker(pts[0], { icon, interactive: false, zIndexOffset: 2000 }).addTo(map);
-  const trail = L.polyline([], { renderer: H.renderer, color: '#FFFFFF', weight: 4, opacity: 0.95, lineCap: 'round', interactive: false }).addTo(map);
-  play = { pts, cum, times, rideEnds, nextEnd: 0, holdUntil: 0, total, duration, marker, trail, k: 0, speed: 1, paused: false, following: true, lastTouch: 0, last: performance.now(), heading: 0, idx: 1 };
+  // the played trail changes every frame: give it its own SVG layer so it stays glued to the map while it pans
+  const trailRenderer = L.svg({ padding: 0.5 });
+  const trail = L.polyline([], { renderer: trailRenderer, color: '#FFFFFF', weight: 4, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false, smoothFactor: 0 }).addTo(map);
+  const redrawTrail = () => trail.redraw();
+  map.on('moveend zoomend', redrawTrail);
+  play = { redrawTrail, pts, cum, times, rideEnds, nextEnd: 0, holdUntil: 0, total, duration, marker, trail, k: 0, speed: 1, paused: false, following: true, lastTouch: 0, last: performance.now(), heading: 0, idx: 1 };
   map.setView(pts[0], FOLLOW_ZOOM, { animate: true });
   document.body.classList.add('day-playing');
   const b = bar();
@@ -183,6 +187,7 @@ function finishPlayback() {
 function stopPlayback() {
   if (!play) return;
   cancelAnimationFrame(play.raf);
+  H.map.off('moveend zoomend', play.redrawTrail);
   play.marker.remove(); play.trail.remove();
   play = null;
   showRecenter(false);
