@@ -8,6 +8,7 @@ import { createMeasure, fmtDist, profileSVG } from './measure.js';
 import { rideClimb } from './elevation.js';
 import * as social from './social-ui.js';
 import * as intro from './intro.js';
+import * as dayview from './dayview.js';
 import { fetchWeather, createRainLayer, weatherText, weatherIcon } from './weather.js';
 import { computeAwards, newTrophies, TROPHY_BY_ID } from './awards.js';
 import { awardsHomeHTML, streakRecordsHTML, awardsGridHTML, trophyDetailHTML, trophyCard, shareCanvas, celebrationHTML, confetti, flameSVG } from './awards-ui.js';
@@ -160,9 +161,6 @@ function renderRidden() {
     if (s) buckets[Math.min(c, 5)].push([s.a, s.b]);
   }
   const opts = { renderer, lineCap: 'round', lineJoin: 'round', interactive: false };
-  for (let b = 1; b <= 5; b++)
-    if (buckets[b].length)
-      L.polyline(buckets[b], { ...opts, color: T().casing, weight: WEIGHT[b] + 3, opacity: 0.6 }).addTo(riddenLayer);
   for (let b = 1; b <= 5; b++)
     if (buckets[b].length) L.polyline(buckets[b], { ...opts, color: T().colors[b], weight: WEIGHT[b], opacity: 0.95 }).addTo(riddenLayer);
   renderStats();
@@ -720,6 +718,7 @@ function renderRideList() {
   const isHome = sheetView === 'home';
   $('btn-back').classList.toggle('hidden', isHome);
   const isSocial = social.isSocialView(sheetView);
+  $('btn-close-sheet').classList.toggle('hidden', sheetView === 'awards' || sheetView.startsWith('trophy:'));
   $('sheet').classList.toggle('kd-skin', isSocial);
   if (!isSocial) social.leaveSocial();
   const aw = awardsNow();
@@ -811,7 +810,7 @@ function dayHTML(d, goals) {
       <div><span>Top speed</span><b>${top.toFixed(1)}<small> km/h</small></b></div>
       <div><span>Total time</span><b>${fmtMin(d.min)}</b></div>
     </div>
-    <button class="act-primary" data-act="mapday">Show this day on the map</button>
+    <div class="act-day-btns"><button class="act-primary" data-act="playday">▶ Play this day</button><button class="act-primary ghost" data-act="mapday">Show on map</button></div>
     <h3 class="act-h">Rides</h3>`;
   for (const r of [...d.rides].sort((a, b) => a.start - b.start)) {
     const kmh = r.duration ? (r.distance / (r.duration / 1000)) * 3.6 : 0;
@@ -866,7 +865,13 @@ $('ride-list').addEventListener('click', async (e) => {
   if (act === 'export') return exportBackup();
   if (act === 'import') return $('inp-import').click();
   if (act === 'clear') return clearAll();
-  if (act === 'mapday') return showOnMap(dailyStats(rides, segments).get(sheetView)?.rides || []);
+  if (act === 'mapday' || act === 'playday') {
+    const list = dailyStats(rides, segments).get(sheetView)?.rides || [];
+    $('sheet').classList.add('hidden');
+    selectedRides = []; renderTraces();
+    follow = false;
+    return dayview.showDay(sheetView, list, { autoplay: act === 'playday' });
+  }
   if (!act && t.dataset.day) {
     if (dailyStats(rides, segments).has(t.dataset.day)) openView(t.dataset.day);
     return;
@@ -1162,6 +1167,9 @@ applyTheme('gta');
     },
     scheduleComeback,
   });
+  dayview.initDayView({ map, L, riddenLayer, renderer, fmtDay: fmtDayLong,
+    setDayMode: (on) => document.body.classList.toggle('day-mode', on) });
+  window.ridemap.showDay = (k, auto) => dayview.showDay(k, dailyStats(rides, segments).get(k)?.rides || [], { autoplay: auto });
   window.ridemap.playIntro = (o) => intro.playIntro(o);
   window.ridemap.episode2 = () => intro.maybeEpisode2([...rides].at(-1));
   window.ridemap.episode3 = () => intro.maybeEpisode3();

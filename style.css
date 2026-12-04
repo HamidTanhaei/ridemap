@@ -876,3 +876,22 @@ button.kd-row.hot { border-color: rgba(255,210,63,.45); }
 body.demo-ride .rec-dot { background: #C6F432; }
 .start-btn.glow-once { animation: startglow 1.2s ease-in-out 4; }
 @keyframes startglow { 50% { box-shadow: 0 0 0 6px rgba(198,244,50,.5), 0 0 40px rgba(198,244,50,.6); transform: scale(1.04); } }
+
+/* ---------- day view + playback ---------- */
+.act-day-btns { display: flex; gap: 8px; }
+.act-day-btns .act-primary { flex: 1; }
+.act-day-btns [data-act="playday"] { color: #1F3300; background: linear-gradient(180deg, #E4FF7A, #A8DC0A); font-weight: 800; }
+.day-bar { position: fixed; left: 12px; right: 12px; bottom: calc(18px + var(--safe-b)); z-index: 1050; border-radius: 24px; padding: 10px 10px 14px 16px;
+  display: flex; align-items: center; gap: 8px; color: #fff; overflow: hidden; }
+.day-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.day-info b { font-size: 16px; font-weight: 800; }
+.day-info span { font-size: 13px; color: #C3C7D0; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.day-btn { flex: none; height: 44px; min-width: 44px; border-radius: 22px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.1); color: #fff;
+  display: grid; place-items: center; font-weight: 900; font-size: 15px; padding: 0 10px; }
+.day-btn.play { width: 54px; height: 54px; border-radius: 27px; border: 0; color: #1F3300; background: linear-gradient(180deg, #E4FF7A, #A8DC0A); box-shadow: 0 4px 0 #5C8700, inset 0 2px 0 rgba(255,255,255,.7); }
+.day-btn.play:active { transform: translateY(2px); }
+.day-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.1); }
+.day-progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #C6F432, #5BD3F0); }
+body.day-mode .bottom, body.day-mode .measure-tools { display: none !important; }
+body.day-playing .me-rider:not(.play) { opacity: 0; }
+.me-rider.play .me-halo { background: rgba(198,244,50,.35); animation: halo 1.6s ease-out infinite; }
