@@ -899,6 +899,10 @@ body.day-playing .me-rider:not(.play) { opacity: 0; }
   background: linear-gradient(180deg, #E4FF7A, #A8DC0A); border: 3px solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,.55); box-sizing: border-box; }
 .pb-pulse { position: absolute; inset: 0; border-radius: 50%; background: rgba(198,244,50,.45); animation: pbpulse 1.8s ease-out infinite; }
 @keyframes pbpulse { from { transform: scale(.6); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
+.pb-dot.ride-end .pb-core { background: linear-gradient(180deg, #FFB067, #FF6A2B); animation: pbstop .5s ease-out; }
+.pb-dot.ride-end .pb-pulse { background: rgba(255,138,61,.55); }
+@keyframes pbstop { 0% { transform: scale(1); } 35% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.pb-core { transition: background .2s; }
 .pb-recenter { position: fixed; z-index: 1060; left: 50%; transform: translateX(-50%); bottom: calc(110px + var(--safe-b)); border: 0; border-radius: 999px;
   padding: 10px 16px 10px 12px; display: flex; align-items: center; gap: 8px; color: #fff; font: 800 14px var(--kd-body); }
 .pb-recenter.hidden { display: none; }

@@ -88,21 +88,23 @@ function startPlayback() {
   if (!day) return;
   const { map, L } = H;
   // one continuous path through the day's rides; gaps between rides are jumped over
-  const pts = [], cum = [], times = [];
+  const pts = [], cum = [], times = [], rideEnds = [];
   let d = 0;
   for (const r of day.rides) {
     r.points.forEach((p, i) => {
       if (pts.length && i > 0) d += map.distance(pts[pts.length - 1], [p[0], p[1]]);
       pts.push([p[0], p[1]]); cum.push(d); times.push(p[2]);
     });
+    rideEnds.push(d); // distance where this ride finishes
   }
+  rideEnds.pop(); // no stop after the last ride
   const total = d || 1;
-  // a whole day plays in 15–45 s at 1× (≈ 3 s per km)
-  const duration = Math.min(45000, Math.max(15000, (total / 1000) * 3000));
+  // a whole day plays in 30–90 s at 1× (≈ 6 s per km)
+  const duration = Math.min(90000, Math.max(30000, (total / 1000) * 6000));
   const icon = L.divIcon({ className: 'me-wrap', html: MARKER_HTML, iconSize: [44, 44] });
   const marker = L.marker(pts[0], { icon, interactive: false, zIndexOffset: 2000 }).addTo(map);
   const trail = L.polyline([], { renderer: H.renderer, color: '#FFFFFF', weight: 4, opacity: 0.95, lineCap: 'round', interactive: false }).addTo(map);
-  play = { pts, cum, times, total, duration, marker, trail, k: 0, speed: 1, paused: false, following: true, lastTouch: 0, last: performance.now(), heading: 0, idx: 1 };
+  play = { pts, cum, times, rideEnds, nextEnd: 0, holdUntil: 0, total, duration, marker, trail, k: 0, speed: 1, paused: false, following: true, lastTouch: 0, last: performance.now(), heading: 0, idx: 1 };
   map.setView(pts[0], FOLLOW_ZOOM, { animate: true });
   document.body.classList.add('day-playing');
   const b = bar();
@@ -116,7 +118,20 @@ function frame(now) {
   if (!play) return;
   const p = play;
   const dt = Math.min(100, now - p.last); p.last = now; // a dropped/background frame must not jump the ride ahead
-  if (!p.paused) p.k = Math.min(1, p.k + (dt * p.speed) / p.duration);
+  const dot = p.marker.getElement()?.firstElementChild;
+  // end of a ride: stop there for half a second, flash orange, then roll on to the next ride
+  if (p.holdUntil) {
+    if (now < p.holdUntil) { p.raf = requestAnimationFrame(frame); return; }
+    p.holdUntil = 0; dot?.classList.remove('ride-end');
+  } else if (!p.paused) {
+    p.k = Math.min(1, p.k + (dt * p.speed) / p.duration);
+    const end = p.rideEnds[p.nextEnd];
+    if (end != null && p.k * p.total >= end) {
+      p.k = end / p.total; p.nextEnd++;
+      p.holdUntil = now + 500;
+      dot?.classList.add('ride-end');
+    }
+  }
   const dist = p.k * p.total;
   while (p.idx < p.cum.length - 1 && p.cum[p.idx] < dist) p.idx++;
   const i = p.idx, a = p.pts[i - 1] || p.pts[0], b = p.pts[i];
