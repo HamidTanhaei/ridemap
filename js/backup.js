@@ -194,6 +194,9 @@ const fmtBytes = (b) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1,
 const ago = (t) => { const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 
 export function homeCardHTML() {
+  try { return cardHTML(); } catch (e) { console.warn('backup card', e); return ''; }
+}
+function cardHTML() {
   if (!signedIn()) {
     return `<div class="bk-card warn"><span class="bk-ic">${CLOUD(26)}</span><div><b>Your rides live only on this phone</b>
       <span>Create a free profile to back them up — they come back on any phone.</span></div>
@@ -204,7 +207,7 @@ export function homeCardHTML() {
     return `<div class="bk-card warn"><span class="bk-ic">${CLOUD(26)}</span><div><b>Ride backup is off</b>
       <span>Your rides live only on this phone.</span></div><button class="bk-btn" data-act="bk-on">Turn on</button></div>`;
   }
-  const local = host.rides().filter((r) => r.end && r.points?.length > 1);
+  const local = (host?.rides?.() || []).filter((r) => r.end && r.points?.length > 1);
   const pending = local.filter((r) => s.backed[r.id] !== rideVersion(r)).length;
   const line = progress ? `${progress.kind === 'up' ? 'Backing up' : 'Restoring'} ${progress.done}/${progress.total}…`
     : pending ? `${pending} ride${pending > 1 ? 's' : ''} waiting to upload${navigator.onLine ? '' : ' (offline)'}`

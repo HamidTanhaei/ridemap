@@ -856,8 +856,8 @@ function homeHTML(days, goals) {
     </div>`;
   }
   const aw = awardsNow();
-  h += backup.homeCardHTML();
-  h += social.socialHomeHTML();
+  // optional cards must never break the Activity page (and with it the boot)
+  for (const card of [backup.homeCardHTML, social.socialHomeHTML]) { try { h += card(); } catch (e) { console.warn('card', e); } }
   h += awardsHomeHTML(aw);
   h += streakRecordsHTML(aw, { km: (v) => n1(v) });
   // map key + all-time totals (moved here from the map screen to keep the map clean)
