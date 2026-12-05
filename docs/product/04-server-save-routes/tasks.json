@@ -1,0 +1,19 @@
+{
+  "feature": "04-server-save-routes",
+  "status": "planned",
+  "tasks": [
+    { "id": "R0.1", "title": "Track codec (delta + zigzag varint + gzip) shared by client and server, with round-trip tests", "status": "todo" },
+    { "id": "R0.2", "title": "Record 1 point per second incl. stops + device speed (optional field), backwards compatible", "status": "todo" },
+    { "id": "R1.1", "title": "Migration 004: rides + ride_tracks hash-partitioned by user_id (32), shard_map, backup_consent", "status": "todo" },
+    { "id": "R1.2", "title": "API: PUT/GET/DELETE rides, track download, paged since-sync, export, delete-all; size + rate limits", "status": "todo" },
+    { "id": "R1.3", "title": "Server tests (PGlite): idempotent upsert, paging, per-user isolation, delete purge", "status": "todo" },
+    { "id": "R2.1", "title": "Client outbox + background uploader with retry/backoff and resume", "status": "todo" },
+    { "id": "R2.2", "title": "Consent prompt (back up / phone only) + Settings toggle + status line + delete-on-off choice", "status": "todo" },
+    { "id": "R2.3", "title": "Backfill existing rides with progress", "status": "todo" },
+    { "id": "R2.4", "title": "Restore on new phone after sign-in, then recompute streets and awards", "status": "todo" },
+    { "id": "R2.5", "title": "'Not backed up' card for signed-out users; export (JSON/GPX)", "status": "todo" },
+    { "id": "R3.1", "title": "Ops: nightly pg_dump to Canada VPS, disk alert 70%, sync metrics", "status": "todo" },
+    { "id": "R3.2", "title": "Cold-track move to object storage (when DB > threshold)", "status": "later" },
+    { "id": "R4.1", "title": "e2e: backup → wipe app → sign in → rides restored; opt-out sends nothing", "status": "todo" }
+  ]
+}
