@@ -9,7 +9,7 @@ const RETURN_MS = 5000;
 const SPEEDS = [1, 2, 4];
 
 // playback marker: a calm, non-rotating lime dot with a bike glyph and a soft pulse
-const MARKER_HTML = `<div class="pb-dot"><i class="pb-pulse"></i><span class="pb-core"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#0A1020" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+const MARKER_HTML = `<div class="pb-dot"><div class="pb-orbit"><i class="pb-arc"></i><i class="pb-head"></i></div><div class="pb-sparks"></div><i class="pb-pulse"></i><span class="pb-core"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#0A1020" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
   <circle cx="6" cy="16" r="3.4"/><circle cx="18" cy="16" r="3.4"/><path d="M6 16l3.6-7h4.8l3.6 7M9.6 9 8.4 6.6H6.8M14.4 9l1-2.6h1.8M12 16l2.4-7"/></svg></span></div>`;
 let H = null;          // { map, L, riddenLayer, renderer, setDayMode(bool), fmtDay(key) }
 let day = null;        // { key, rides, layer, bar }
@@ -104,7 +104,7 @@ function startPlayback() {
   const total = d || 1;
   // a whole day plays in 30–90 s at 1× (≈ 6 s per km)
   const duration = Math.min(90000, Math.max(30000, (total / 1000) * 6000));
-  const icon = L.divIcon({ className: 'me-wrap', html: MARKER_HTML, iconSize: [44, 44] });
+  const icon = L.divIcon({ className: 'me-wrap', html: MARKER_HTML, iconSize: [64, 64] });
   const marker = L.marker(pts[0], { icon, interactive: false, zIndexOffset: 2000 }).addTo(map);
   // the played trail changes every frame: give it its own SVG layer so it stays glued to the map while it pans
   const trailRenderer = L.svg({ padding: 0.5 });
@@ -121,6 +121,47 @@ function startPlayback() {
   mountChart();
   loadProfiles(play);
   play.raf = requestAnimationFrame(frame);
+}
+
+// ---------- speed ring: a green arc orbits the bike, faster when the rider was faster; comet sparks above 15 km/h ----------
+
+const SPARK_KMH = 15;
+// the rider's real speed (km/h) around point i, from the recorded positions and times (±2 points)
+function speedAt(p, i) {
+  const a = Math.max(0, i - 2), b = Math.min(p.pts.length - 1, i + 2);
+  const dt = (p.times[b] - p.times[a]) / 1000;
+  if (dt <= 0 || dt > 60) return 0; // gap between rides / long pause
+  return ((p.cum[b] - p.cum[a]) / dt) * 3.6;
+}
+function orbit(p, dot, i, dt, now) {
+  if (!dot) return;
+  const raw = p.holdUntil || p.paused ? 0 : speedAt(p, i);
+  p.kmh = (p.kmh ?? raw) + (raw - (p.kmh ?? raw)) * Math.min(1, dt / 250); // ease changes
+  const kmh = p.kmh;
+  // 10 km/h ≈ ½ turn per second, 30 km/h ≈ 1.6 turns per second
+  p.angle = ((p.angle || 0) + (kmh * 19 * dt) / 1000) % 360;
+  const ring = dot.querySelector('.pb-orbit');
+  if (ring) {
+    ring.style.transform = `rotate(${p.angle.toFixed(1)}deg)`;
+    ring.style.setProperty('--tail', `${Math.round(70 + Math.min(1, kmh / 35) * 170)}deg`); // longer tail when faster
+    ring.style.opacity = kmh < 1 ? '0.35' : '1';
+  }
+  dot.classList.toggle('fast', kmh >= SPARK_KMH);
+  if (kmh < SPARK_KMH) return;
+  // comet: drop tiny stars from the arc's head; more of them the faster it goes
+  p.sparkAcc = (p.sparkAcc || 0) + (dt / 1000) * (12 + (kmh - SPARK_KMH) * 4);
+  const box = dot.querySelector('.pb-sparks');
+  while (p.sparkAcc >= 1 && box) {
+    p.sparkAcc -= 1;
+    if (box.childElementCount > 40) break;
+    const ang = (p.angle - 4 + Math.random() * 6) * Math.PI / 180, r = 27 + Math.random() * 3;
+    const s = document.createElement('i');
+    const size = 6 + Math.random() * 6;
+    s.style.cssText = `left:${(32 + r * Math.sin(ang)).toFixed(1)}px;top:${(32 - r * Math.cos(ang)).toFixed(1)}px;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;`
+      + `--dx:${(Math.sin(ang) * (6 + Math.random() * 10)).toFixed(1)}px;--dy:${(-Math.cos(ang) * (6 + Math.random() * 10) + 4).toFixed(1)}px;--life:${Math.round(700 + Math.random() * 600)}ms`;
+    box.appendChild(s);
+    s.addEventListener('animationend', () => s.remove());
+  }
 }
 
 // ---------- up/down chart of the current ride, with a wheel that follows the playback ----------
@@ -240,6 +281,7 @@ function frame(now) {
   const f = Math.max(0, Math.min(1, (dist - p.cum[i - 1]) / seg));
   const pos = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
   p.marker.setLatLng(pos);
+  orbit(p, dot, i, dt, now);
   p.trail.setLatLngs([...p.pts.slice(0, i), pos]);
   // camera: keep the bike centred, unless the rider is looking around
   if (p.following) H.map.setView(pos, H.map.getZoom(), { animate: false });
@@ -252,7 +294,7 @@ function frame(now) {
   // HUD
   const t = p.times[i - 1] + (p.times[i] - p.times[i - 1]) * f;
   const sub = document.getElementById('day-sub');
-  if (sub) sub.textContent = `${fmtClock(t)} · ${(dist / 1000).toFixed(1)} / ${(p.total / 1000).toFixed(1)} km`;
+  if (sub) sub.textContent = `${fmtClock(t)} · ${(dist / 1000).toFixed(1)} / ${(p.total / 1000).toFixed(1)} km · ${Math.round(p.kmh || 0)} km/h`;
   const prog = document.getElementById('day-prog');
   if (prog) prog.style.width = `${p.k * 100}%`;
   updateChart(p, dist);
