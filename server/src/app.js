@@ -8,6 +8,7 @@ import {
 } from './social.js';
 import { registerBackup } from './backup.js';
 import { registerGroups } from './groups.js';
+import { periodStart } from './challenges.js';
 
 const HANDLE_RE = /^[a-z0-9_.]{3,20}$/;
 const TOKEN_TTL_MS = 30 * 86400_000;
@@ -266,11 +267,12 @@ ${u ? `<a href="ridemap://u/${esc(u.handle)}" style="display:inline-block;margin
     const out = new Map(ids.map((id) => [id, { kmWeek: 0, lastRideAt: null, streak: 0, lastTrophy: null }]));
     if (!ids.length) return out;
     const since = new Date(now() - 60 * 86400_000).toISOString();
+    const weekStart = periodStart('week', now());
     const rides = await q(`select user_id, end_at, distance_m from rides where user_id = any($1::uuid[]) and end_at > $2 and not flagged`, [ids, since]);
     const days = new Map();
     for (const r of rides) {
       const s = out.get(r.user_id), t = new Date(r.end_at).getTime();
-      if (now() - t <= 7 * 86400_000) s.kmWeek += r.distance_m / 1000;
+      if (t >= weekStart) s.kmWeek += r.distance_m / 1000; // same Sat–Fri Tehran week as the group ranking
       if (!s.lastRideAt || t > new Date(s.lastRideAt).getTime()) s.lastRideAt = new Date(t).toISOString();
       if (r.distance_m >= 1000) { if (!days.has(r.user_id)) days.set(r.user_id, new Set()); days.get(r.user_id).add(tehranDay(t)); }
     }

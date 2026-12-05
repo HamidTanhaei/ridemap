@@ -102,7 +102,15 @@ export async function renderView(el, kind, arg, setTitle, setExtra) {
   if (kind === 'gjoin') { setTitle('Join a group'); el.innerHTML = joinHTML(arg); setTimeout(() => el.querySelector('#gr-code')?.focus(), 300); return; }
   el.innerHTML = '<div class="soc-loading"><i></i></div>';
   try {
-    if (kind === 'group') { const d = await api('GET', `/v1/groups/${arg}`); setTitle(''); el.innerHTML = await groupHTML(d); setExtra('share', 'gr-share'); el.dataset.gid = arg; }
+    if (kind === 'group') {
+      setTitle(''); setExtra('share', 'gr-share'); el.dataset.gid = arg;
+      if (detailCache.has(arg)) { el.innerHTML = groupHTML(detailCache.get(arg)); loadTab(arg); }
+      const d = await api('GET', `/v1/groups/${arg}`);
+      const fresh = !detailCache.has(arg) || JSON.stringify(detailCache.get(arg)) !== JSON.stringify(d);
+      detailCache.set(arg, d);
+      if (fresh && el.dataset.gid === arg) { el.innerHTML = groupHTML(d); loadTab(arg); }
+      prefetch(arg);
+    }
     else if (kind === 'cnew') { setTitle('New challenge'); el.innerHTML = await newChalHTML(arg); }
     else if (kind === 'chal') { const d = await api('GET', `/v1/challenges/${arg}`); setTitle(''); el.innerHTML = chalHTML(d); }
     else if (kind === 'challenges') { setTitle('Challenges'); el.innerHTML = await allChalsHTML(); }
@@ -137,14 +145,15 @@ function joinHTML(code = '') {
     <button class="kd-btn lime" data-act="gr-do-join">JOIN GROUP</button></div>`;
 }
 
-async function groupHTML(d) {
-  const g = d.group, tab = gtab[g.id] || (d.openChallenges ? 'challenges' : 'board');
+const detailCache = new Map();   // gid → /v1/groups/:id
+const tabCache = new Map();      // `${gid}|${tab}|${period}|${metric}` → html
+const tabOf = (gid) => gtab[gid] || (detailCache.get(gid)?.openChallenges ? 'challenges' : 'board');
+const tabKey = (gid, tab) => `${gid}|${tab}${tab === 'board' ? `|${lbState.period}|${lbState.metric}` : ''}`;
+const SKELETON = `<div class="gr-skel">${'<i></i>'.repeat(4)}</div>`;
+
+function groupHTML(d) {
+  const g = d.group, tab = tabOf(g.id);
   const leader = d.myRole === 'leader';
-  let body = '';
-  if (tab === 'challenges') body = await groupChalsHTML(g, d);
-  else if (tab === 'board') body = await boardHTML(g.id);
-  else if (tab === 'feed') body = await feedHTML(g.id);
-  else body = membersHTML(d);
   return `<div class="kd-page gr-page" data-gid="${g.id}">
     <section class="kd-card kd-glass gr-head">
       <div class="gr-head-row">${gav(g, 64)}<div class="gr-head-txt"><b>${esc(g.name)}</b><span>${d.members.length} rider${d.members.length === 1 ? '' : 's'}${leader ? ' · you lead' : ''}</span>
@@ -154,8 +163,49 @@ async function groupHTML(d) {
     </section>
     <div class="kd-seg gr-tabs">${[['challenges', 'Challenges'], ['board', 'Ranking'], ['feed', 'Feed'], ['members', 'Members']]
       .map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="gr-tab" data-tab="${k}">${l}</button>`).join('')}</div>
-    <div id="gr-body">${body}</div></div>`;
+    <div id="gr-body">${tabCache.get(tabKey(g.id, tab)) || SKELETON}</div></div>`;
 }
+
+async function tabBody(gid, tab) {
+  const d = detailCache.get(gid);
+  if (tab === 'challenges') return groupChalsHTML(d.group, d);
+  if (tab === 'board') return boardHTML(gid);
+  if (tab === 'feed') return feedHTML(gid);
+  return membersHTML(d);
+}
+// show the cached tab at once (or a skeleton), then refresh it in the background
+let loadSeq = 0;
+async function loadTab(gid, { force = false } = {}) {
+  const tab = tabOf(gid), key = tabKey(gid, tab), seq = ++loadSeq;
+  const body = () => document.querySelector(`.gr-page[data-gid="${gid}"] #gr-body`);
+  const cached = tabCache.get(key);
+  if (body()) body().innerHTML = cached || SKELETON;
+  if (cached && !force && Date.now() - (tabCache.get(key + '@') || 0) < 15_000) return;
+  try {
+    const html = await tabBody(gid, tab);
+    tabCache.set(key, html); tabCache.set(key + '@', Date.now());
+    if (seq === loadSeq && body() && html !== cached) body().innerHTML = html;
+  } catch (e) { if (seq === loadSeq && body() && !cached) body().innerHTML = `<div class="kd-err">Couldn’t load — ${esc(e.message)}</div>`; }
+}
+// warm the other tabs so switching is instant
+function prefetch(gid) {
+  for (const tab of ['challenges', 'board', 'feed', 'members']) {
+    const key = tabKey(gid, tab);
+    if (tabCache.has(key) && Date.now() - (tabCache.get(key + '@') || 0) < 15_000) continue;
+    tabBody(gid, tab).then((html) => { tabCache.set(key, html); tabCache.set(key + '@', Date.now()); }).catch(() => {});
+  }
+}
+function prefetchBoards(gid) { // other metrics of the same period, so chip taps are instant
+  const save = lbState.metric;
+  for (const [m] of METRICS) {
+    if (m === save) continue;
+    const key = `${gid}|board|${lbState.period}|${m}`;
+    if (tabCache.has(key)) continue;
+    const p = lbState.period;
+    boardHTML(gid, p, m).then((html) => { tabCache.set(key, html); tabCache.set(key + '@', Date.now()); }).catch(() => {});
+  }
+}
+const invalidate = (gid) => { for (const k of [...tabCache.keys()]) if (k.startsWith(gid + '|')) tabCache.delete(k); };
 
 async function groupChalsHTML(g) {
   const { challenges } = await api('GET', `/v1/groups/${g.id}/challenges`);
@@ -177,8 +227,8 @@ function chalCard(c) {
 
 const METRICS = [['km', 'km'], ['rides', 'Rides'], ['days', 'Days'], ['climb', 'Climb'], ['new', 'New streets'], ['time', 'Time']];
 const MUNIT = { km: 'km', rides: 'rides', days: 'days', climb: 'm', new: 'km', time: 'h' };
-async function boardHTML(gid) {
-  const lb = await api('GET', `/v1/groups/${gid}/leaderboard?period=${lbState.period}&metric=${lbState.metric}`);
+async function boardHTML(gid, period = lbState.period, metric = lbState.metric) {
+  const lb = await api('GET', `/v1/groups/${gid}/leaderboard?period=${period}&metric=${metric}`);
   const rows = lb.rows, u = MUNIT[lb.metric];
   const top = rows.filter((r) => r.value > 0).slice(0, 3);
   const podium = top.length ? `<div class="gr-podium">${[1, 0, 2].map((i) => top[i] ? `<div class="gr-pod p${i + 1}">${av(top[i].user, i === 0 ? 70 : 56)}
@@ -313,9 +363,11 @@ async function allChalsHTML() {
 // ---------- clicks ----------
 const view = () => document.getElementById('ride-list');
 async function rerenderGroup(gid) {
-  const el = view();
   const d = await api('GET', `/v1/groups/${gid}`);
-  el.innerHTML = await groupHTML(d);
+  detailCache.set(gid, d); invalidate(gid);
+  view().innerHTML = groupHTML(d);
+  await loadTab(gid, { force: true });
+  prefetch(gid);
 }
 export async function onClick(t) {
   const act = t.dataset.act;
@@ -368,9 +420,17 @@ export async function onClick(t) {
       });
       break;
     }
-    case 'gr-tab': if (gid) { gtab[gid] = t.dataset.tab; await run(() => rerenderGroup(gid)); } break;
-    case 'gr-period': lbState.period = t.dataset.v; if (gid) await run(async () => { document.getElementById('gr-body').innerHTML = await boardHTML(gid); }); break;
-    case 'gr-metric': lbState.metric = t.dataset.v; if (gid) await run(async () => { document.getElementById('gr-body').innerHTML = await boardHTML(gid); }); break;
+    case 'gr-tab': if (gid) {
+      gtab[gid] = t.dataset.tab;
+      t.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === t));
+      loadTab(gid);
+    } break;
+    case 'gr-period': case 'gr-metric': if (gid) {
+      if (act === 'gr-period') lbState.period = t.dataset.v; else lbState.metric = t.dataset.v;
+      t.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === t));
+      loadTab(gid);
+      prefetchBoards(gid);
+    } break;
     case 'gr-lead': if (confirm(`Make ${t.dataset.name} the group leader? You become a member.`)) await run(async () => { await api('POST', `/v1/groups/${gid}/leader`, { userId: t.dataset.uid }); await rerenderGroup(gid); refresh(); }); break;
     case 'gr-kick': if (confirm(`Remove ${t.dataset.name} from the group?`)) await run(async () => { await api('DELETE', `/v1/groups/${gid}/members/${t.dataset.uid}`); await rerenderGroup(gid); }); break;
     case 'gr-rename': {
@@ -398,11 +458,12 @@ export async function onClick(t) {
         d = await api('POST', '/v1/challenges', { ...body, inviteUserIds: ids });
       } else d = await api('POST', `/v1/groups/${draft.target}/challenges`, body);
       draft = null;
+      tabCache.clear();
       refresh();
       host.openView(`social:chal:${d.challenge.id}`, { replace: true });
       host.toast('Challenge on! Everyone has been told 📣');
     }); break;
-    case 'gr-cjoin': await run(async () => { const d = await api('POST', `/v1/challenges/${t.dataset.id}/join`); view().innerHTML = chalHTML(d); refresh(); host.toast('You’re in! Your rides count from the start 🚴'); }); break;
+    case 'gr-cjoin': await run(async () => { const d = await api('POST', `/v1/challenges/${t.dataset.id}/join`); view().innerHTML = chalHTML(d); tabCache.clear(); refresh(); host.toast('You’re in! Your rides count from the start 🚴'); }); break;
     case 'gr-cleave': if (confirm('Leave this challenge? Your progress is removed.')) await run(async () => { await api('DELETE', `/v1/challenges/${t.dataset.id}/join`); refresh(); host.back(); }); break;
     case 'gr-ccancel': if (confirm('Cancel this challenge for everyone?')) await run(async () => { await api('DELETE', `/v1/challenges/${t.dataset.id}`); refresh(); host.back(); host.toast('Challenge cancelled.'); }); break;
     default: return false;

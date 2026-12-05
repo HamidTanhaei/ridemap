@@ -1052,3 +1052,19 @@ body.day-playing .me-rider:not(.play) { opacity: 0; }
 .gr-res span { display: inline-flex; align-items: center; gap: 4px; color: #B4B8C2; font-size: 11.5px; font-weight: 800; }
 .gr-entry .kd-who { gap: 2px; }
 .kd-link.danger { color: #FF7A7A; }
+
+/* group page: consistent spacing between everything in the tab body */
+#gr-body { display: flex; flex-direction: column; gap: 12px; }
+#gr-body > .kd-list, .gr-page .kd-list { gap: 10px; }
+.gr-podium { margin: 18px 0 6px; }
+.gr-chips { margin-top: -2px; }
+#gr-body > .kd-link { align-self: flex-start; margin: 4px 6px 0; }
+.gr-skel { display: flex; flex-direction: column; gap: 10px; }
+.gr-skel i { display: block; height: 64px; border-radius: 20px; background: linear-gradient(90deg, rgba(255,255,255,.06) 25%, rgba(255,255,255,.13) 50%, rgba(255,255,255,.06) 75%);
+  background-size: 200% 100%; animation: grskel 1.1s linear infinite; }
+.gr-skel i:first-child { height: 44px; }
+@keyframes grskel { to { background-position: -200% 0; } }
+
+#gr-body .gr-newc { width: 100% !important; align-self: stretch; }
+#gr-body > .kd-empty { padding: 18px 16px; border-radius: 20px; background: rgba(255,255,255,.05); border: 1px dashed rgba(255,255,255,.14); text-align: center; }
+#gr-body > .kd-empty p { margin: 0; }
