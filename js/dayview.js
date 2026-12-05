@@ -9,7 +9,7 @@ const RETURN_MS = 5000;
 const SPEEDS = [1, 2, 4];
 
 // playback marker: a calm, non-rotating lime dot with a bike glyph and a soft pulse
-const MARKER_HTML = `<div class="pb-dot"><div class="pb-orbit"><i class="pb-arc"></i><i class="pb-head"></i></div><div class="pb-sparks"></div><i class="pb-pulse"></i><span class="pb-core"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#0A1020" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+const MARKER_HTML = `<div class="pb-dot"><div class="pb-orbit"><svg class="pb-arc" viewBox="0 0 50 50"></svg><i class="pb-head"></i></div><div class="pb-sparks"></div><i class="pb-pulse"></i><span class="pb-core"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#0A1020" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
   <circle cx="6" cy="16" r="3.4"/><circle cx="18" cy="16" r="3.4"/><path d="M6 16l3.6-7h4.8l3.6 7M9.6 9 8.4 6.6H6.8M14.4 9l1-2.6h1.8M12 16l2.4-7"/></svg></span></div>`;
 let H = null;          // { map, L, riddenLayer, renderer, setDayMode(bool), fmtDay(key) }
 let day = null;        // { key, rides, layer, bar }
@@ -126,6 +126,23 @@ function startPlayback() {
 // ---------- speed ring: a green arc orbits the bike, faster when the rider was faster; comet sparks above 15 km/h ----------
 
 const SPARK_KMH = 15;
+// tapered comet arc: head at the top (0°), tail sweeping back anticlockwise, getting thinner and fainter
+function arcPaths(tail) {
+  // one solid crescent (like the stripe on a tyre): needle-thin at the tail, full width at the head, rounded head
+  const N = 48, r = 22.8, c = 25, W = 3.2;
+  const P = (deg, rr) => { const a = (deg * Math.PI) / 180; return [c + rr * Math.sin(a), c - rr * Math.cos(a)]; };
+  const outer = [], inner = [];
+  for (let k = 0; k <= N; k++) {
+    const t = k / N;                                  // 0 = tail tip, 1 = head
+    const w = W * Math.sin((Math.PI / 2) * t) ** 1.3; // grows smoothly to full width
+    const deg = -tail * (1 - t);
+    outer.push(P(deg, r + w / 2)); inner.push(P(deg, r - w / 2));
+  }
+  const f = (q) => `${q[0].toFixed(2)},${q[1].toFixed(2)}`;
+  const d = `M${f(outer[0])} ` + outer.slice(1).map((q) => `L${f(q)}`).join(' ')
+    + ` A${W / 2} ${W / 2} 0 0 1 ${f(inner[N])} ` + inner.slice(0, N).reverse().map((q) => `L${f(q)}`).join(' ') + ' Z';
+  return `<path d="${d}"/>`;
+}
 // the rider's real speed (km/h) around point i, from the recorded positions and times (±2 points)
 function speedAt(p, i) {
   const a = Math.max(0, i - 2), b = Math.min(p.pts.length - 1, i + 2);
@@ -143,7 +160,8 @@ function orbit(p, dot, i, dt, now) {
   const ring = dot.querySelector('.pb-orbit');
   if (ring) {
     ring.style.transform = `rotate(${p.angle.toFixed(1)}deg)`;
-    ring.style.setProperty('--tail', `${Math.round(70 + Math.min(1, kmh / 35) * 170)}deg`); // longer tail when faster
+    const tail = Math.round((70 + Math.min(1, kmh / 35) * 170) / 10) * 10; // longer tail when faster
+    if (tail !== p.tail) { p.tail = tail; const svg = ring.querySelector('.pb-arc'); if (svg) svg.innerHTML = arcPaths(tail); }
     ring.style.opacity = kmh < 1 ? '0.35' : '1';
   }
   dot.classList.toggle('fast', kmh >= SPARK_KMH);
