@@ -68,7 +68,7 @@ export async function login({ handle, password }) {
 
 export const handleAvailable = (h) => raw('GET', `/v1/handles/${encodeURIComponent(h)}`);
 export function updateLocalProfile(user) { saveAccount({ ...account(), ...user }); }
-export function signOutLocal() { localStorage.removeItem(ACCOUNT_KEY); localStorage.removeItem(OUTBOX_KEY); }
+export function signOutLocal() { localStorage.removeItem(ACCOUNT_KEY); localStorage.removeItem(OUTBOX_KEY); localStorage.removeItem('ridemap-backup'); }
 
 // ---------- outbox: ride summaries + trophies wait here until the server has them ----------
 const outbox = () => { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY)) || { rides: {}, trophies: {} }; } catch { return { rides: {}, trophies: {} }; } };

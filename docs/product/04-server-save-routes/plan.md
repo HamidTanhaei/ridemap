@@ -1,6 +1,7 @@
 # server-save-routes
 
-Status: **planned — not started** (do not implement until Hamid says go).
+Status: **shipped 2026-12-06 (v1.0.55)** — server live on ridemap.kharejikala.com (migration 004), app opt-in backup + restore,
+1 Hz recording with device speed, nightly dump + off-site copy to the Canada VPS. See §Build notes at the end.
 
 ## Problem
 Rides (GPS points) live only in the phone's IndexedDB. Uninstall, a lost phone or "clear data"
@@ -68,3 +69,19 @@ Estimate: 10k active users × 300 rides/yr × 20 KB ≈ 60 GB/yr of tracks — t
 
 ## Out of scope (later)
 Web viewer of rides, sharing a single ride by link, end-to-end encrypted backups.
+
+## Build notes (2026-12-06)
+- **Codec** `js/track-codec.js` (shared app/server tests): varint-delta + gzip. Measured 3,600-point (1 h, 1 Hz) ride = 4.8 KB vs 152 KB JSON (32×).
+- **Server** `server/src/backup.js` + `migrations/004_route_backup.sql`:
+  - `GET /v1/backup`, `POST /v1/backup/consent {enabled, deleteExisting}`,
+    `PUT|GET|DELETE /v1/backup/rides/:id`, `GET /v1/backup/rides?after=&afterId=` (paged change list incl. tombstones), `DELETE /v1/backup/rides`.
+  - `ride_tracks` (track + street-matching blobs) and `rides` (summaries) are hash-partitioned by user_id into 32 partitions; `shard_map` ready for multi-host.
+  - Consent stored per user (`users.backup_routes`, `backup_consent_at`); uploads refused (409) while off; 3,000 uploads/h/rider; nginx limit 2 MB per ride (huge rides ship without street geometry and re-match after restore).
+  - Migration drill on a copy of the prod dump: 21/21 ride summaries kept, 32 partitions each.
+- **App** `js/backup.js`: consent prompt after creating a profile (or first start when signed in); Activity card (off / on / progress / Manage: back up now, turn off, turn off + delete server copies);
+  signed-out card "Your rides live only on this phone"; restore after sign-in on a new phone (4 parallel downloads, street geometry included so no OSM re-download);
+  deletes propagate as tombstones; "Delete all" asks whether to also wipe the backup. Export (JSON/GPX) stays on the phone.
+- **Recording**: one point per second including stops (jitter < 3 m repeats the last position → no fake distance) + the phone's own speed (km/h, 0.1) as the 5th field; playback uses it for the speed ring.
+- **Ops**: `server/ops/backup.sh` (installed at /srv/ridemap/backup.sh, cron 03:30): dump → integrity gate → keep 14 days → rsync to Canada VPS `~/ridemap-offsite` (write-only rrsync key, VPS prunes after 30 days) → `backups/status.json` (disk %, ok, offsite).
+- **Tests**: `test/track-codec.test.mjs`, `server/test/backup.test.js` (5 tests), e2e `pptr/backup-e2e.mjs` (15 checks: consent, upload, compact storage, delete tombstone, restore on a new phone with speed/climb/streets, opt-out sends nothing).
+- Not done: cold-track move to object storage (R3.2, only needed at ~100 GB).

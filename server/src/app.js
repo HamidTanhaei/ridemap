@@ -6,6 +6,7 @@ import {
   REACTIONS, MEGAS_PER_DAY, FIRST_WINDOW_MS, tehranDay, prevDay, giveKudos, receiveKudos, capKudos, nextStreak,
   socialEarned, socialProgress,
 } from './social.js';
+import { registerBackup } from './backup.js';
 
 const HANDLE_RE = /^[a-z0-9_.]{3,20}$/;
 const TOKEN_TTL_MS = 30 * 86400_000;
@@ -28,7 +29,7 @@ const bad = (code, msg) => new HttpError(400, code, msg);
 export function buildApp({ db, secret, now = () => Date.now(), logger = false, publicOrigin = '' }) {
   if (!secret) throw new Error('secret required');
   const app = Fastify({ logger, bodyLimit: 1_000_000 });
-  app.register(cors, { origin: true, methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'], allowedHeaders: ['content-type', 'authorization'], maxAge: 86400 });
+  app.register(cors, { origin: true, methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'], allowedHeaders: ['content-type', 'authorization'], maxAge: 86400 });
   const q = (sql, params) => db.query(sql, params).then((r) => r.rows);
   const one = async (sql, params) => (await q(sql, params))[0] || null;
   const ts = (ms = now()) => new Date(ms).toISOString();
@@ -507,6 +508,9 @@ ${u ? `<a href="ridemap://u/${esc(u.handle)}" style="display:inline-block;margin
     await q('update inbox set read_at=$3 where user_id=$1 and id<=$2 and read_at is null', [req.uid, Number(req.body?.upTo || 0), ts()]);
     return { ok: true };
   });
+
+  // ---------- route backup (server-save-routes) ----------
+  registerBackup(app, { q, one, auth, ts, now, HttpError });
 
   return app;
 }

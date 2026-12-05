@@ -7,6 +7,7 @@ import { gtaStyle } from './gta-style.js';
 import { createMeasure, fmtDist, profileSVG } from './measure.js';
 import { rideClimb } from './elevation.js';
 import * as social from './social-ui.js';
+import * as backup from './backup.js';
 import * as intro from './intro.js';
 import * as dayview from './dayview.js';
 import { fetchWeather, createRainLayer, weatherText, weatherIcon } from './weather.js';
@@ -415,15 +416,24 @@ function onPosition(pos) {
   showCountdown(rec ? motion.countdown(t) : null);
   if (!rec) return;
 
+  // One point per second, stops included, each with the phone's own speed (km/h, 0.1).
+  // Moves smaller than MIN_STEP repeat the last position (GPS jitter adds no distance), so a stop at a light
+  // is still recorded second by second without inflating the km.
+  const kmh = speed != null && speed >= 0 ? Math.round(speed * 36) / 10 : null;
   const last = rec.points[rec.points.length - 1];
   if (last) {
     const d = haversine(last, [lat, lon]);
-    if (d < MIN_STEP) return;
     const dt = (t - last[2]) / 1000;
+    if (d < MIN_STEP) {
+      if (dt < 0.95) return;
+      rec.points.push([last[0], last[1], t, Math.round(acc), kmh ?? 0]);
+      if (++saveCounter % 5 === 0 || document.visibilityState === 'hidden') db.put('state', rec);
+      return;
+    }
     if (dt > 0 && d / dt > MAX_SPEED) return;
     rec.distance += d;
   }
-  rec.points.push([+lat.toFixed(7), +lon.toFixed(7), t, Math.round(acc)]);
+  rec.points.push([+lat.toFixed(7), +lon.toFixed(7), t, Math.round(acc), kmh]);
   liveLine?.addLatLng([lat, lon]);
   if (++saveCounter % 5 === 0 || document.visibilityState === 'hidden') db.put('state', rec);
   if (saveCounter % 10 === 1) prefetchAround([lat, lon]); // street data ready by Finish
@@ -532,6 +542,7 @@ async function saveRide({ id, start, end, points, distance }) {
   renderStats();
   celebrate(ride, before);
   social.onRideSaved(ride, awardsNow());
+  backup.sync();
   scheduleComeback();
 }
 
@@ -845,6 +856,7 @@ function homeHTML(days, goals) {
     </div>`;
   }
   const aw = awardsNow();
+  h += backup.homeCardHTML();
   h += social.socialHomeHTML();
   h += awardsHomeHTML(aw);
   h += streakRecordsHTML(aw, { km: (v) => n1(v) });
@@ -940,6 +952,7 @@ $('ride-list').addEventListener('click', async (e) => {
   const t = e.target.closest('[data-act], [data-day], [data-trophy], [data-user], .ride');
   if (!t) return;
   if (await social.onSocialClick(t)) return;
+  if (await backup.onBackupClick(t)) return;
   const act = t.dataset.act;
   if (act === 'awards') return openView('awards');
   if (act === 'share') return shareTrophy(t.dataset.trophy, t);
@@ -968,6 +981,7 @@ $('ride-list').addEventListener('click', async (e) => {
   if (act === 'del') {
     if (!confirm('Delete this ride? Its streets will be un-counted.')) return;
     await db.del('rides', ride.id);
+    backup.onRideDeleted(ride.id);
     rides = rides.filter((r) => r !== ride);
     selectedRides = selectedRides.filter((r) => r !== ride);
     recount(); renderRidden(); renderTraces();
@@ -1075,7 +1089,10 @@ $('inp-import').onchange = async (e) => {
   e.target.value = '';
 };
 async function clearAll() {
-  if (!confirm('Delete ALL rides and your ridden-streets map? This cannot be undone.')) return;
+  if (!confirm('Delete ALL rides and your ridden-streets map from this phone?')) return;
+  const alsoServer = backup.backupMode() === 'on'
+    && confirm('Also delete them from your online backup?\n\nOK = delete everywhere · Cancel = keep the backup (you can restore them later)');
+  backup.onAllDeleted(alsoServer);
   await db.clear('rides');
   await db.clear('segments');
   await load();
@@ -1233,9 +1250,23 @@ applyTheme('gta');
       awardsCache = null; renderStats();
       if (!$('sheet').classList.contains('hidden') && sheetView === 'home') renderRideList();
     },
+    onSignedIn: () => backup.afterSignIn(),
     notify: (lines) => {
       if (!Notifs) return;
       Notifs.schedule({ notifications: lines.slice(-3).map(([title, body], k) => ({ id: (Date.now() % 2e9) + k, title, body })) }).catch(() => {});
+    },
+  });
+  backup.initBackup({
+    rides: () => rides, segments: () => segments, db, toast,
+    rerender: () => { if (!$('sheet').classList.contains('hidden') && sheetView === 'home') renderRideList(); },
+    busy: () => !!rec || measure.active || intro.tourActive() || !!document.querySelector('.soc-modal:not(.bk-modal)') || !$('celebrate').classList.contains('hidden'),
+    afterRestore: async (n) => {
+      await load(); matchPending(); awardsCache = null; renderStats();
+      // a fresh phone with no GPS fix yet: show the restored streets
+      if (n && !(lastFix && Date.now() - lastFix.t < 60000) && rides.length) {
+        const b = L.latLngBounds(rides.flatMap((r) => [r.points[0], r.points.at(-1)].map((p) => [p[0], p[1]])));
+        map.fitBounds(b, { padding: [40, 40], maxZoom: 15 });
+      }
     },
   });
   intro.initIntro({

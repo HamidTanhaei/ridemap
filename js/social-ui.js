@@ -159,7 +159,7 @@ function setupHTML() {
       <small id="soc-handle-msg" class="kd-hint">Letters, numbers, _ and . (3–20)</small></label>
     <label class="kd-form-lbl">Password<span class="kd-field"><input id="soc-pw" type="password" maxlength="128" placeholder="At least 6 characters" autocomplete="new-password"><button type="button" class="kd-eye" data-act="soc-eye" aria-label="Show password">${ic('eye', 20)}</button></span>
       <small class="kd-hint">You’ll use your username + password to sign in on a new phone.</small></label>
-    <p class="kd-hint" style="margin:0 4px">Your rides stay on your phone. Friends only see ride totals (distance, time, climb) and your badges — never your GPS route.</p>
+    <p class="kd-hint" style="margin:0 4px">Friends only see ride totals (distance, time, climb) and your badges — never your GPS route. Next, you can choose to back your rides up privately.</p>
     <div class="kd-spacer"></div>
     <button class="kd-btn lime" data-act="soc-create">CREATE PROFILE</button></div>`;
 }
@@ -366,6 +366,7 @@ export async function onSocialClick(t) {
       queueRides(host.rides()); queueTrophies(host.awards().earned); flush();
       host.openView('social:me', { replace: true });
       host.toast(`Welcome, ${displayName}! 🎉`);
+      setTimeout(() => host.onSignedIn?.(), 1500);
     }); break;
     case 'soc-do-recover': await run(async () => {
       const root = t.closest('.soc-form');
@@ -382,6 +383,7 @@ export async function onSocialClick(t) {
         throw e;
       }
       queueRides(host.rides()); queueTrophies(host.awards().earned); flush();
+      host.onSignedIn?.(); // brings this rider's backed-up rides to this phone
       if (useCode) { host.openView('social:password', { replace: true }); host.toast('Welcome back! Now set a password.'); }
       else { host.openView('social:me', { replace: true }); host.toast('Welcome back! 🎉'); }
     }); break;

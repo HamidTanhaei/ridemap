@@ -93,12 +93,12 @@ function startPlayback() {
   if (!day) return;
   const { map, L } = H;
   // one continuous path through the day's rides; gaps between rides are jumped over
-  const pts = [], cum = [], times = [], rideEnds = [];
+  const pts = [], cum = [], times = [], speeds = [], rideEnds = [];
   let d = 0;
   for (const r of day.rides) {
     r.points.forEach((p, i) => {
       if (pts.length && i > 0) d += map.distance(pts[pts.length - 1], [p[0], p[1]]);
-      pts.push([p[0], p[1]]); cum.push(d); times.push(p[2]);
+      pts.push([p[0], p[1]]); cum.push(d); times.push(p[2]); speeds.push(p[4] ?? null);
     });
     rideEnds.push(d); // distance where this ride finishes
   }
@@ -114,7 +114,7 @@ function startPlayback() {
   const trail = L.polyline([], { renderer: trailRenderer, color: '#FFFFFF', weight: 4, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false, smoothFactor: 0 }).addTo(map);
   const redrawTrail = () => trail.redraw();
   map.on('moveend zoomend', redrawTrail);
-  play = { bounds, profs: [], ride: -1, redrawTrail, pts, cum, times, rideEnds, nextEnd: 0, holdUntil: 0, total, duration, marker, trail, k: 0, speed: 1, paused: false, following: true, lastTouch: 0, last: performance.now(), heading: 0, idx: 1 };
+  play = { bounds, profs: [], ride: -1, redrawTrail, speeds, pts, cum, times, rideEnds, nextEnd: 0, holdUntil: 0, total, duration, marker, trail, k: 0, speed: 1, paused: false, following: true, lastTouch: 0, last: performance.now(), heading: 0, idx: 1 };
   map.setView(pts[0], FOLLOW_ZOOM, { animate: true });
   document.body.classList.add('day-playing');
   const b = bar();
@@ -132,6 +132,10 @@ const SPARK_KMH = 15;
 // the rider's real speed (km/h) around point i, from the recorded positions and times (±2 points)
 function speedAt(p, i) {
   const a = Math.max(0, i - 2), b = Math.min(p.pts.length - 1, i + 2);
+  // rides recorded since v1.0.55 carry the phone's own speed for every second
+  let sum = 0, n = 0;
+  for (let k = a; k <= b; k++) if (p.speeds[k] != null) { sum += p.speeds[k]; n++; }
+  if (n >= 2) return sum / n;
   const dt = (p.times[b] - p.times[a]) / 1000;
   if (dt <= 0 || dt > 60) return 0; // gap between rides / long pause
   return ((p.cum[b] - p.cum[a]) / dt) * 3.6;
