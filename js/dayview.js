@@ -6,10 +6,12 @@ import { elevationAt, gradeColor } from './elevation.js';
 
 const FOLLOW_ZOOM = 16;
 const RETURN_MS = 5000;
+const CAM_SMOOTH_MS = 500; // camera follow time-constant (higher = softer)
+const L_ = (q) => ({ lat: q[0], lng: q[1] });
 const SPEEDS = [1, 2, 4];
 
 // playback marker: a calm, non-rotating lime dot with a bike glyph and a soft pulse
-const MARKER_HTML = `<div class="pb-dot"><div class="pb-orbit"><svg class="pb-arc" viewBox="0 0 50 50"></svg><i class="pb-head"></i></div><div class="pb-sparks"></div><i class="pb-pulse"></i><span class="pb-core"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#0A1020" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+const MARKER_HTML = `<div class="pb-dot"><canvas class="pb-fx" width="168" height="168"></canvas><i class="pb-pulse"></i><span class="pb-core"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#0A1020" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
   <circle cx="6" cy="16" r="3.4"/><circle cx="18" cy="16" r="3.4"/><path d="M6 16l3.6-7h4.8l3.6 7M9.6 9 8.4 6.6H6.8M14.4 9l1-2.6h1.8M12 16l2.4-7"/></svg></span></div>`;
 let H = null;          // { map, L, riddenLayer, renderer, setDayMode(bool), fmtDay(key) }
 let day = null;        // { key, rides, layer, bar }
@@ -40,7 +42,8 @@ function recenter() {
   H.map.once('moveend', () => { if (play) { play.following = true; play.returning = false; } });
   showRecenter(false);
 }
-const fmtClock = (t) => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+const CLOCK = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }); // built once: toLocaleTimeString per frame is slow
+const fmtClock = (t) => CLOCK.format(t);
 
 export function showDay(key, rides, { autoplay = false, onClose = null } = {}) {
   hideDay(false);
@@ -126,23 +129,6 @@ function startPlayback() {
 // ---------- speed ring: a green arc orbits the bike, faster when the rider was faster; comet sparks above 15 km/h ----------
 
 const SPARK_KMH = 15;
-// tapered comet arc: head at the top (0°), tail sweeping back anticlockwise, getting thinner and fainter
-function arcPaths(tail) {
-  // one solid crescent (like the stripe on a tyre): needle-thin at the tail, full width at the head, rounded head
-  const N = 48, r = 22.8, c = 25, W = 3.2;
-  const P = (deg, rr) => { const a = (deg * Math.PI) / 180; return [c + rr * Math.sin(a), c - rr * Math.cos(a)]; };
-  const outer = [], inner = [];
-  for (let k = 0; k <= N; k++) {
-    const t = k / N;                                  // 0 = tail tip, 1 = head
-    const w = W * Math.sin((Math.PI / 2) * t) ** 1.3; // grows smoothly to full width
-    const deg = -tail * (1 - t);
-    outer.push(P(deg, r + w / 2)); inner.push(P(deg, r - w / 2));
-  }
-  const f = (q) => `${q[0].toFixed(2)},${q[1].toFixed(2)}`;
-  const d = `M${f(outer[0])} ` + outer.slice(1).map((q) => `L${f(q)}`).join(' ')
-    + ` A${W / 2} ${W / 2} 0 0 1 ${f(inner[N])} ` + inner.slice(0, N).reverse().map((q) => `L${f(q)}`).join(' ') + ' Z';
-  return `<path d="${d}"/>`;
-}
 // the rider's real speed (km/h) around point i, from the recorded positions and times (±2 points)
 function speedAt(p, i) {
   const a = Math.max(0, i - 2), b = Math.min(p.pts.length - 1, i + 2);
@@ -150,37 +136,62 @@ function speedAt(p, i) {
   if (dt <= 0 || dt > 60) return 0; // gap between rides / long pause
   return ((p.cum[b] - p.cum[a]) / dt) * 3.6;
 }
-function orbit(p, dot, i, dt, now) {
+
+// Everything around the bike is painted on ONE small canvas per frame (no DOM churn, no CSS filters):
+// a solid crescent like a tyre stripe, needle-thin tail, plus comet stars above 15 km/h.
+const FX = 84, FC = FX / 2, RR = 22.8, W = 3.2;
+function orbit(p, dot, i, dt) {
   if (!dot) return;
   const raw = p.holdUntil || p.paused ? 0 : speedAt(p, i);
   p.kmh = (p.kmh ?? raw) + (raw - (p.kmh ?? raw)) * Math.min(1, dt / 250); // ease changes
   const kmh = p.kmh;
-  // 10 km/h ≈ ½ turn per second, 30 km/h ≈ 1.6 turns per second
-  p.angle = ((p.angle || 0) + (kmh * 19 * dt) / 1000) % 360;
-  const ring = dot.querySelector('.pb-orbit');
-  if (ring) {
-    ring.style.transform = `rotate(${p.angle.toFixed(1)}deg)`;
-    const tail = Math.round((70 + Math.min(1, kmh / 35) * 170) / 10) * 10; // longer tail when faster
-    if (tail !== p.tail) { p.tail = tail; const svg = ring.querySelector('.pb-arc'); if (svg) svg.innerHTML = arcPaths(tail); }
-    ring.style.opacity = kmh < 1 ? '0.35' : '1';
+  p.angle = ((p.angle || 0) + (kmh * 19 * dt) / 1000) % 360; // 10 km/h ≈ ½ turn/s
+  const cv = p.fx || (p.fx = dot.querySelector('.pb-fx'));
+  if (!cv) return;
+  const ctx = p.fxCtx || (p.fxCtx = cv.getContext('2d'));
+  const s = cv.width / FX;
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  ctx.clearRect(0, 0, FX, FX);
+  // crescent
+  const tail = (70 + Math.min(1, kmh / 35) * 170) * Math.PI / 180, head = p.angle * Math.PI / 180;
+  const N = 28, xy = (a, r) => [FC + r * Math.sin(a), FC - r * Math.cos(a)];
+  ctx.globalAlpha = kmh < 1 ? 0.35 : 1;
+  ctx.beginPath();
+  for (let k = 0; k <= N; k++) { const t = k / N, w = W * Math.sin((Math.PI / 2) * t) ** 1.3; const [x, y] = xy(head - tail * (1 - t), RR + w / 2); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+  for (let k = N; k >= 0; k--) { const t = k / N, w = W * Math.sin((Math.PI / 2) * t) ** 1.3; const [x, y] = xy(head - tail * (1 - t), RR - w / 2); ctx.lineTo(x, y); }
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(166,255,0,.28)'; ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(166,255,0,.22)'; ctx.stroke(); // cheap glow
+  ctx.fillStyle = '#C6FF1A'; ctx.fill();
+  const [hx, hy] = xy(head, RR); ctx.beginPath(); ctx.arc(hx, hy, W / 2, 0, Math.PI * 2); ctx.fill();
+  // comet stars
+  const sp = p.sparks || (p.sparks = []);
+  if (kmh >= SPARK_KMH && !p.paused) {
+    p.sparkAcc = (p.sparkAcc || 0) + (dt / 1000) * (12 + (kmh - SPARK_KMH) * 4);
+    while (p.sparkAcc >= 1) {
+      p.sparkAcc -= 1;
+      if (sp.length >= 30) continue;
+      const a = head + (Math.random() * 6 - 4) * Math.PI / 180, r = RR + Math.random() * 2, v = 6 + Math.random() * 9;
+      const [x, y] = xy(a, r);
+      sp.push({ x, y, vx: Math.sin(a) * v, vy: -Math.cos(a) * v + 4, age: 0, life: 700 + Math.random() * 600, size: 2 + Math.random() * 2, rot: Math.random() * 3 });
+    }
   }
-  dot.classList.toggle('fast', kmh >= SPARK_KMH);
-  const sv = document.getElementById('pb-speed-v');
-  if (sv) { sv.textContent = Math.round(kmh); sv.parentElement.classList.toggle('fast', kmh >= SPARK_KMH); }
-  if (kmh < SPARK_KMH) return;
-  // comet: drop tiny stars from the arc's head; more of them the faster it goes
-  p.sparkAcc = (p.sparkAcc || 0) + (dt / 1000) * (12 + (kmh - SPARK_KMH) * 4);
-  const box = dot.querySelector('.pb-sparks');
-  while (p.sparkAcc >= 1 && box) {
-    p.sparkAcc -= 1;
-    if (box.childElementCount > 40) break;
-    const ang = (p.angle - 4 + Math.random() * 6) * Math.PI / 180, r = 22 + Math.random() * 2;
-    const s = document.createElement('i');
-    const size = 4 + Math.random() * 4;
-    s.style.cssText = `left:${(25 + r * Math.sin(ang)).toFixed(1)}px;top:${(25 - r * Math.cos(ang)).toFixed(1)}px;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;`
-      + `--dx:${(Math.sin(ang) * (4 + Math.random() * 7)).toFixed(1)}px;--dy:${(-Math.cos(ang) * (4 + Math.random() * 7) + 3).toFixed(1)}px;--life:${Math.round(700 + Math.random() * 600)}ms`;
-    box.appendChild(s);
-    s.addEventListener('animationend', () => s.remove());
+  ctx.fillStyle = '#EFFF9E';
+  for (let k = sp.length - 1; k >= 0; k--) {
+    const q = sp[k]; q.age += dt;
+    if (q.age >= q.life) { sp.splice(k, 1); continue; }
+    const t = q.age / q.life, x = q.x + q.vx * t, y = q.y + q.vy * t, r = q.size * (1.1 - 0.85 * t), ro = q.rot + t * 2.4;
+    ctx.globalAlpha = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
+    ctx.beginPath(); // 4-point star
+    for (let m = 0; m < 8; m++) { const rr = m % 2 ? r * 0.35 : r, aa = ro + (m * Math.PI) / 4; ctx.lineTo(x + rr * Math.cos(aa), y + rr * Math.sin(aa)); }
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // speed readout: touch the DOM only when the number changes
+  const v = Math.round(kmh), fast = kmh >= SPARK_KMH;
+  if (v !== p.shownKmh || fast !== p.shownFast) {
+    p.shownKmh = v; p.shownFast = fast;
+    const sv = document.getElementById('pb-speed-v');
+    if (sv) { sv.textContent = v; sv.parentElement.classList.toggle('fast', fast); }
   }
 }
 
@@ -263,7 +274,7 @@ function wheelColor(g) {
   return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`;
 }
 // move the wheel along the chart
-function updateChart(p, dist) {
+function updateChart(p, dist, textDue = true) {
   let r = 0;
   while (r < p.bounds.length - 1 && dist > p.bounds[r][1] + 0.01) r++;
   if (r !== p.ride) { p.ride = r; drawChart(p, r); }
@@ -285,7 +296,7 @@ function updateChart(p, dist) {
   document.getElementById('pbch-done-r')?.setAttribute('width', cx.toFixed(1));
   const cur = document.getElementById('pb-ch-cursor');
   if (cur) { cur.setAttribute('x1', cx.toFixed(1)); cur.setAttribute('x2', cx.toFixed(1)); }
-  const stat = document.getElementById('pb-ch-stat');
+  const stat = textDue && document.getElementById('pb-ch-stat');
   if (stat) stat.textContent = `${Math.round(e)} m · ${grade >= 0 ? '+' : ''}${(grade * 100).toFixed(1)}%`;
 }
 
@@ -314,23 +325,38 @@ function frame(now) {
   const f = Math.max(0, Math.min(1, (dist - p.cum[i - 1]) / seg));
   const pos = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
   p.marker.setLatLng(pos);
-  orbit(p, dot, i, dt, now);
-  p.trail.setLatLngs([...p.pts.slice(0, i), pos]);
+  orbit(p, dot, i, dt);
+  if (now - (p.trailAt || 0) > 66 || i !== p.trailIdx) {
+    const tp = p.trailPts || (p.trailPts = []);
+    while (tp.length < i) tp.push(p.pts[tp.length]); // passed points are appended once
+    tp.push(pos);
+    p.trail.setLatLngs(p.trailPts); p.trailPts.pop();
+    p.trailAt = now; p.trailIdx = i;
+  }
   // camera: keep the bike centred, unless the rider is looking around
-  if (p.following) H.map.setView(pos, H.map.getZoom(), { animate: false });
-  else if (performance.now() - p.lastTouch > RETURN_MS && !p.returning) {
+  if (p.following) {
+    // soft camera: glide towards the bike (≈0.5 s lag) so GPS wobble and side-to-side pedalling don't shake the map
+    const cam = p.cam || (p.cam = H.map.getCenter());
+    const k = 1 - Math.exp(-dt / CAM_SMOOTH_MS);
+    const tgt = [cam.lat + (pos[0] - cam.lat) * k, cam.lng + (pos[1] - cam.lng) * k];
+    const m = H.map, a = m.latLngToContainerPoint(cam), b = m.latLngToContainerPoint(tgt);
+    if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 0.3) { m.setView(tgt, m.getZoom(), { animate: false }); p.cam = L_(tgt); }
+  } else if (performance.now() - p.lastTouch > RETURN_MS && !p.returning) {
     p.returning = true;
     H.map.panTo(pos, { animate: true, duration: 0.6 }); // back to the bike, same zoom
-    H.map.once('moveend', () => { if (play) { play.following = true; play.returning = false; } });
+    H.map.once('moveend', () => { if (play) { play.following = true; play.returning = false; play.cam = null; } });
     showRecenter(false);
   }
+  if (!p.following) p.cam = null;
   // HUD
+  const hudDue = now - (p.hudAt || 0) > 120 || p.k >= 1;
+  if (hudDue) p.hudAt = now;
   const t = p.times[i - 1] + (p.times[i] - p.times[i - 1]) * f;
-  const sub = document.getElementById('day-sub');
+  const sub = hudDue && document.getElementById('day-sub');
   if (sub) sub.textContent = `${fmtClock(t)} · ${(dist / 1000).toFixed(1)} / ${(p.total / 1000).toFixed(1)} km`;
-  const prog = document.getElementById('day-prog');
-  if (prog) prog.style.width = `${p.k * 100}%`;
-  updateChart(p, dist);
+  const prog = hudDue && document.getElementById('day-prog');
+  if (prog) prog.style.transform = `scaleX(${p.k})`;
+  updateChart(p, dist, hudDue);
   if (p.k >= 1) { finishPlayback(); return; }
   p.raf = requestAnimationFrame(frame);
 }

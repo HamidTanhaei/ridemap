@@ -891,11 +891,12 @@ body.demo-ride .rec-dot { background: #C6F432; }
 .day-btn.play { width: 54px; height: 54px; border-radius: 27px; border: 0; color: #1F3300; background: linear-gradient(180deg, #E4FF7A, #A8DC0A); box-shadow: 0 4px 0 #5C8700, inset 0 2px 0 rgba(255,255,255,.7); }
 .day-btn.play:active { transform: translateY(2px); }
 .day-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.1); }
-.day-progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #C6F432, #5BD3F0); }
+.day-progress i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: left center; background: linear-gradient(90deg, #C6F432, #5BD3F0); }
 body.day-mode :is(.bottom, .measure-tools, #btn-rides, #cond, #weather-banner, .fab-col, .fab, .legend, .toast) { display: none !important; }
 body.day-playing .me-rider:not(.play) { opacity: 0; }
 .pb-dot { position: relative; width: 50px; height: 50px; display: grid; place-items: center; }
 .pb-dot > .pb-pulse { inset: 4px; }
+.pb-fx { position: absolute; left: -17px; top: -17px; width: 84px; height: 84px; pointer-events: none; }
 /* speed ring: a glowing lime arc (bright head, fading tail) that orbits the bike */
 .pb-orbit { --tail: 110deg; position: absolute; inset: 0; pointer-events: none; will-change: transform; transition: opacity .3s; }
 .pb-arc { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1.5px rgba(166,255,0,.7)); }
