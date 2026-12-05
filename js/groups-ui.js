@@ -105,7 +105,9 @@ export async function renderView(el, kind, arg, setTitle, setExtra) {
     if (kind === 'group') {
       setTitle(''); setExtra('share', 'gr-share'); el.dataset.gid = arg;
       if (detailCache.has(arg)) { el.innerHTML = groupHTML(detailCache.get(arg)); loadTab(arg); }
+      if (detailCache.has(arg) && Date.now() - (detailAt.get(arg) || 0) < CACHE_MS) return;
       const d = await api('GET', `/v1/groups/${arg}`);
+      detailAt.set(arg, Date.now());
       const fresh = !detailCache.has(arg) || JSON.stringify(detailCache.get(arg)) !== JSON.stringify(d);
       detailCache.set(arg, d);
       if (fresh && el.dataset.gid === arg) { el.innerHTML = groupHTML(d); loadTab(arg); }
@@ -145,7 +147,9 @@ function joinHTML(code = '') {
     <button class="kd-btn lime" data-act="gr-do-join">JOIN GROUP</button></div>`;
 }
 
+const CACHE_MS = 5 * 60_000;     // a seen tab stays cached 5 min (pull down to refresh sooner)
 const detailCache = new Map();   // gid → /v1/groups/:id
+const detailAt = new Map();
 const tabCache = new Map();      // `${gid}|${tab}|${period}|${metric}` → html
 const tabOf = (gid) => gtab[gid] || (detailCache.get(gid)?.openChallenges ? 'challenges' : 'board');
 const tabKey = (gid, tab) => `${gid}|${tab}${tab === 'board' ? `|${lbState.period}|${lbState.metric}` : ''}`;
@@ -180,7 +184,7 @@ async function loadTab(gid, { force = false } = {}) {
   const body = () => document.querySelector(`.gr-page[data-gid="${gid}"] #gr-body`);
   const cached = tabCache.get(key);
   if (body()) body().innerHTML = cached || SKELETON;
-  if (cached && !force && Date.now() - (tabCache.get(key + '@') || 0) < 15_000) return;
+  if (cached && !force && Date.now() - (tabCache.get(key + '@') || 0) < CACHE_MS) return;
   try {
     const html = await tabBody(gid, tab);
     tabCache.set(key, html); tabCache.set(key + '@', Date.now());
@@ -191,7 +195,7 @@ async function loadTab(gid, { force = false } = {}) {
 function prefetch(gid) {
   for (const tab of ['challenges', 'board', 'feed', 'members']) {
     const key = tabKey(gid, tab);
-    if (tabCache.has(key) && Date.now() - (tabCache.get(key + '@') || 0) < 15_000) continue;
+    if (tabCache.has(key) && Date.now() - (tabCache.get(key + '@') || 0) < CACHE_MS) continue;
     tabBody(gid, tab).then((html) => { tabCache.set(key, html); tabCache.set(key + '@', Date.now()); }).catch(() => {});
   }
 }
@@ -364,6 +368,7 @@ async function allChalsHTML() {
 const view = () => document.getElementById('ride-list');
 async function rerenderGroup(gid) {
   const d = await api('GET', `/v1/groups/${gid}`);
+  detailAt.set(gid, Date.now());
   detailCache.set(gid, d); invalidate(gid);
   view().innerHTML = groupHTML(d);
   await loadTab(gid, { force: true });
@@ -517,3 +522,6 @@ export function openJoin(code) {
   if (!signedIn()) { host.toast('Create your profile first, then join the group.'); host.openSheet('social:setup'); return; }
   host.openSheet(`social:gjoin:${String(code).toUpperCase().replace(/[^A-Z0-9]/g, '')}`);
 }
+
+// pull-to-refresh: drop every cached group/challenge view so the next render fetches fresh data
+export function clearCache() { tabCache.clear(); detailCache.clear(); detailAt.clear(); return refresh(); }

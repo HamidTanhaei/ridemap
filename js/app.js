@@ -937,6 +937,34 @@ function showOnMap(list) {
 function openView(v, { replace = false } = {}) { if (!replace) viewStack.push(sheetView); sheetView = v; renderRideList(); $('ride-list').scrollTop = 0; }
 $('btn-back').onclick = () => { sheetView = viewStack.pop() || 'home'; renderRideList(); $('ride-list').scrollTop = 0; };
 
+// ---------- pull down to refresh the Activity sheet ----------
+(() => {
+  const list = $('ride-list');
+  const ind = document.createElement('div');
+  ind.id = 'ptr'; ind.innerHTML = '<i></i>';
+  list.parentElement.insertBefore(ind, list);
+  let y0 = null, d = 0, busy = false;
+  const set = (px, spin) => { ind.style.top = `${list.offsetTop + 8}px`; list.style.transform = px ? `translateY(${px}px)` : ''; ind.style.transform = `translate(-50%, ${px - 46}px) rotate(${px * 4}deg)`; ind.style.opacity = Math.min(1, px / 60); ind.classList.toggle('spin', !!spin); ind.classList.toggle('ready', px >= 70); };
+  list.addEventListener('touchstart', (e) => { if (!busy && list.scrollTop <= 0) { y0 = e.touches[0].clientY; d = 0; ind.style.transition = list.style.transition = 'none'; } }, { passive: true });
+  list.addEventListener('touchmove', (e) => {
+    if (y0 == null) return;
+    d = e.touches[0].clientY - y0;
+    if (d <= 0 || list.scrollTop > 0) { set(0); return; }
+    set(Math.min(90, d * 0.5));
+  }, { passive: true });
+  list.addEventListener('touchend', async () => {
+    if (y0 == null) return;
+    y0 = null; ind.style.transition = ''; list.style.transition = 'transform .25s';
+    if (d * 0.5 < 70) { set(0); return; }
+    busy = true; set(60, true); navigator.vibrate?.(10);
+    try {
+      await Promise.all([social.refreshAll?.(), backup.sync().catch(() => {})]);
+      renderRideList();
+      // wait until the re-rendered view has its data (spinners/skeletons gone), max 8 s
+      for (let t = 0; t < 40 && list.querySelector('.gr-skel, .soc-loading'); t++) await new Promise((r) => setTimeout(r, 200));
+    } finally { busy = false; set(0); }
+  });
+})();
 $('ride-list').addEventListener('input', (e) => social.onSocialInput(e));
 $('ride-list').addEventListener('change', (e) => social.onSocialInput(e));
 $('ride-list').addEventListener('input', (e) => {

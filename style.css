@@ -1068,3 +1068,11 @@ body.day-playing .me-rider:not(.play) { opacity: 0; }
 #gr-body .gr-newc { width: 100% !important; align-self: stretch; }
 #gr-body > .kd-empty { padding: 18px 16px; border-radius: 20px; background: rgba(255,255,255,.05); border: 1px dashed rgba(255,255,255,.14); text-align: center; }
 #gr-body > .kd-empty p { margin: 0; }
+
+/* pull-to-refresh indicator (Activity sheet) */
+#ptr { position: absolute; left: 50%; top: 70px; z-index: 5; width: 38px; height: 38px; margin-top: 0; border-radius: 50%; pointer-events: none; opacity: 0;
+  transform: translate(-50%, -50px); transition: transform .25s, opacity .25s; display: grid; place-items: center;
+  background: rgba(30,34,48,.92); box-shadow: 0 4px 14px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.12); }
+#ptr i { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.25); border-top-color: #C6F432; }
+#ptr.ready i { border-top-color: #C6F432; border-right-color: #C6F432; }
+#ptr.spin i { animation: spin .7s linear infinite; }

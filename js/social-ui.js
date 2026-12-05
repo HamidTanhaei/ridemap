@@ -745,3 +745,9 @@ export const socialTrophyIds = TROPHIES.filter((t) => t.family === 'team').map((
 // shared with groups-ui.js
 export { esc, ago, ic, av };
 export const openJoin = (code) => groups.openJoin(code);
+
+// pull-to-refresh hook: fresh profile, inbox and group/challenge data
+export async function refreshAll() {
+  if (!signedIn()) return;
+  await Promise.all([refreshMe(), groups.clearCache(), pollInbox()]).catch(() => {});
+}
