@@ -104,7 +104,7 @@ function startPlayback() {
   const total = d || 1;
   // a whole day plays in 30–90 s at 1× (≈ 6 s per km)
   const duration = Math.min(90000, Math.max(30000, (total / 1000) * 6000));
-  const icon = L.divIcon({ className: 'me-wrap', html: MARKER_HTML, iconSize: [64, 64] });
+  const icon = L.divIcon({ className: 'me-wrap', html: MARKER_HTML, iconSize: [50, 50] });
   const marker = L.marker(pts[0], { icon, interactive: false, zIndexOffset: 2000 }).addTo(map);
   // the played trail changes every frame: give it its own SVG layer so it stays glued to the map while it pans
   const trailRenderer = L.svg({ padding: 0.5 });
@@ -154,11 +154,11 @@ function orbit(p, dot, i, dt, now) {
   while (p.sparkAcc >= 1 && box) {
     p.sparkAcc -= 1;
     if (box.childElementCount > 40) break;
-    const ang = (p.angle - 4 + Math.random() * 6) * Math.PI / 180, r = 27 + Math.random() * 3;
+    const ang = (p.angle - 4 + Math.random() * 6) * Math.PI / 180, r = 22 + Math.random() * 2;
     const s = document.createElement('i');
-    const size = 6 + Math.random() * 6;
-    s.style.cssText = `left:${(32 + r * Math.sin(ang)).toFixed(1)}px;top:${(32 - r * Math.cos(ang)).toFixed(1)}px;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;`
-      + `--dx:${(Math.sin(ang) * (6 + Math.random() * 10)).toFixed(1)}px;--dy:${(-Math.cos(ang) * (6 + Math.random() * 10) + 4).toFixed(1)}px;--life:${Math.round(700 + Math.random() * 600)}ms`;
+    const size = 4 + Math.random() * 4;
+    s.style.cssText = `left:${(25 + r * Math.sin(ang)).toFixed(1)}px;top:${(25 - r * Math.cos(ang)).toFixed(1)}px;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;`
+      + `--dx:${(Math.sin(ang) * (4 + Math.random() * 7)).toFixed(1)}px;--dy:${(-Math.cos(ang) * (4 + Math.random() * 7) + 3).toFixed(1)}px;--life:${Math.round(700 + Math.random() * 600)}ms`;
     box.appendChild(s);
     s.addEventListener('animationend', () => s.remove());
   }
