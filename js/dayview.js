@@ -2,6 +2,8 @@
 // Day mode hides every other day's coloured streets and shows only that day's routes.
 // Playback animates a bike along the day's GPS points; the bike stays centred and the map moves.
 // The rider can pan/zoom freely — after 5 s with no touch the camera flies back to the bike at the default zoom.
+import { elevationAt, gradeColor } from './elevation.js';
+
 const FOLLOW_ZOOM = 16;
 const RETURN_MS = 5000;
 const SPEEDS = [1, 2, 4];
@@ -97,6 +99,7 @@ function startPlayback() {
     });
     rideEnds.push(d); // distance where this ride finishes
   }
+  const bounds = rideEnds.map((e, r) => [r ? rideEnds[r - 1] : 0, e]); // [startDist, endDist] per ride
   rideEnds.pop(); // no stop after the last ride
   const total = d || 1;
   // a whole day plays in 30–90 s at 1× (≈ 6 s per km)
@@ -108,14 +111,108 @@ function startPlayback() {
   const trail = L.polyline([], { renderer: trailRenderer, color: '#FFFFFF', weight: 4, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false, smoothFactor: 0 }).addTo(map);
   const redrawTrail = () => trail.redraw();
   map.on('moveend zoomend', redrawTrail);
-  play = { redrawTrail, pts, cum, times, rideEnds, nextEnd: 0, holdUntil: 0, total, duration, marker, trail, k: 0, speed: 1, paused: false, following: true, lastTouch: 0, last: performance.now(), heading: 0, idx: 1 };
+  play = { bounds, profs: [], ride: -1, redrawTrail, pts, cum, times, rideEnds, nextEnd: 0, holdUntil: 0, total, duration, marker, trail, k: 0, speed: 1, paused: false, following: true, lastTouch: 0, last: performance.now(), heading: 0, idx: 1 };
   map.setView(pts[0], FOLLOW_ZOOM, { animate: true });
   document.body.classList.add('day-playing');
   const b = bar();
   b.querySelector('#day-speed').hidden = false;
   b.querySelector('#day-speed').textContent = '1×';
   setPlayIcon(false);
+  mountChart();
+  loadProfiles(play);
   play.raf = requestAnimationFrame(frame);
+}
+
+// ---------- up/down chart of the current ride, with a wheel that follows the playback ----------
+
+const CH_H = 64, PAD_T = 8, PAD_B = 6;
+
+function mountChart() {
+  let el = document.getElementById('pb-chart');
+  if (!el) { el = document.createElement('div'); el.id = 'pb-chart'; el.className = 'pb-chart glass'; document.body.appendChild(el); }
+  el.innerHTML = '<div class="pb-ch-head"><b id="pb-ch-title">Ride 1</b><span id="pb-ch-stat">loading heights…</span></div><div class="pb-ch-body" id="pb-ch-body"></div>';
+  el.classList.remove('hidden');
+}
+function unmountChart() { document.getElementById('pb-chart')?.remove(); }
+
+// sample terrain height along each ride (≈ every 20 m, up to 160 samples), lightly smoothed
+async function loadProfiles(p) {
+  for (let r = 0; r < p.bounds.length; r++) {
+    const [s, e] = p.bounds[r], len = Math.max(1, e - s);
+    const n = Math.max(12, Math.min(160, Math.round(len / 20)));
+    const xs = Array.from({ length: n }, (_, i) => (len * i) / (n - 1));
+    const raw = await Promise.all(xs.map((x) => { const q = pointAt(p, s + x); return elevationAt(q[0], q[1]).catch(() => null); }));
+    if (play !== p) return;
+    if (raw.some((v) => v == null)) { p.profs[r] = null; continue; }
+    const ele = raw.map((_, i) => { const w = raw.slice(Math.max(0, i - 2), i + 3); return w.reduce((a, v) => a + v, 0) / w.length; });
+    let up = 0, down = 0;
+    for (let i = 1; i < n; i++) { const dv = ele[i] - ele[i - 1]; if (dv > 0) up += dv; else down -= dv; }
+    p.profs[r] = { xs, ele, len, up, down, min: Math.min(...ele), max: Math.max(...ele) };
+    if (p.ride === r) drawChart(p, r);
+  }
+}
+
+function pointAt(p, dist) {
+  let i = 1;
+  while (i < p.cum.length - 1 && p.cum[i] < dist) i++;
+  const a = p.pts[i - 1], b = p.pts[i], f = Math.max(0, Math.min(1, (dist - p.cum[i - 1]) / ((p.cum[i] - p.cum[i - 1]) || 1)));
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+}
+
+const WHEEL_SVG = `<g id="pb-ch-wheel"><circle r="9" class="w-tyre"/><g class="w-spokes">${[0, 45, 90, 135].map((a) => `<line x1="0" y1="-7" x2="0" y2="7" transform="rotate(${a})"/>`).join('')}</g><circle r="2.2" class="w-hub"/></g>`;
+
+function drawChart(p, r) {
+  const body = document.getElementById('pb-ch-body');
+  const title = document.getElementById('pb-ch-title'), stat = document.getElementById('pb-ch-stat');
+  if (!body) return;
+  if (title) title.textContent = p.bounds.length > 1 ? `Ride ${r + 1} of ${p.bounds.length}` : 'Up & down';
+  const pr = p.profs[r];
+  if (!pr) { body.innerHTML = ''; if (stat) stat.textContent = pr === null ? 'heights unavailable' : 'loading heights…'; return; }
+  if (stat) stat.textContent = `↑ ${Math.round(pr.up)} m  ↓ ${Math.round(pr.down)} m`;
+  const w = body.clientWidth || 320, span = Math.max(pr.max - pr.min, 8);
+  const X = (x) => 10 + (x / pr.len) * (w - 20), Y = (e) => PAD_T + (1 - (e - pr.min) / span) * (CH_H - PAD_T - PAD_B - 10) + 9;
+  let stops = '';
+  for (let i = 0; i < pr.xs.length; i++) {
+    const a = Math.max(0, i - 3), b = Math.min(pr.xs.length - 1, i + 3);
+    stops += `<stop offset="${((pr.xs[i] / pr.len) * 100).toFixed(1)}%" stop-color="${gradeColor((pr.ele[b] - pr.ele[a]) / ((pr.xs[b] - pr.xs[a]) || 1))}"/>`;
+  }
+  const line = pr.xs.map((x, i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)},${Y(pr.ele[i]).toFixed(1)}`).join(' ');
+  body.innerHTML = `<svg width="${w}" height="${CH_H}" viewBox="0 0 ${w} ${CH_H}">
+    <defs><linearGradient id="pbch-g" gradientUnits="userSpaceOnUse" x1="10" x2="${w - 10}" y1="0" y2="0">${stops}</linearGradient>
+      <linearGradient id="pbch-f" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <clipPath id="pbch-done"><rect id="pbch-done-r" x="0" y="0" width="0" height="${CH_H}"/></clipPath></defs>
+    <path d="M10,${CH_H} ${line.replace(/^M/, 'L')} L${w - 10},${CH_H} Z" fill="url(#pbch-f)"/>
+    <path d="${line}" fill="none" stroke="url(#pbch-g)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity=".45"/>
+    <path d="${line}" fill="none" stroke="url(#pbch-g)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#pbch-done)"/>
+    <line id="pb-ch-cursor" x1="0" x2="0" y1="4" y2="${CH_H}" stroke="rgba(255,255,255,.35)" stroke-dasharray="2 3"/>
+    ${WHEEL_SVG}</svg>`;
+  pr.X = X; pr.Y = Y;
+}
+
+// move the wheel along the chart; orange while climbing, green otherwise
+function updateChart(p, dist) {
+  let r = 0;
+  while (r < p.bounds.length - 1 && dist > p.bounds[r][1] + 0.01) r++;
+  if (r !== p.ride) { p.ride = r; drawChart(p, r); }
+  const pr = p.profs[r];
+  const wheel = document.getElementById('pb-ch-wheel');
+  if (!pr || !pr.X || !wheel) return;
+  const x = Math.max(0, Math.min(pr.len, dist - p.bounds[r][0]));
+  let i = 1;
+  while (i < pr.xs.length - 1 && pr.xs[i] < x) i++;
+  const f = (x - pr.xs[i - 1]) / ((pr.xs[i] - pr.xs[i - 1]) || 1);
+  const e = pr.ele[i - 1] + (pr.ele[i] - pr.ele[i - 1]) * f;
+  const a = Math.max(0, i - 2), b = Math.min(pr.xs.length - 1, i + 1);
+  const grade = (pr.ele[b] - pr.ele[a]) / ((pr.xs[b] - pr.xs[a]) || 1);
+  const cx = pr.X(x), cy = pr.Y(e) - 9;
+  wheel.setAttribute('transform', `translate(${cx.toFixed(1)},${cy.toFixed(1)})`);
+  wheel.querySelector('.w-spokes')?.setAttribute('transform', `rotate(${(x * 3) % 360})`);
+  wheel.classList.toggle('up', grade > 0.01);
+  document.getElementById('pbch-done-r')?.setAttribute('width', cx.toFixed(1));
+  const cur = document.getElementById('pb-ch-cursor');
+  if (cur) { cur.setAttribute('x1', cx.toFixed(1)); cur.setAttribute('x2', cx.toFixed(1)); }
+  const stat = document.getElementById('pb-ch-stat');
+  if (stat) stat.textContent = `${Math.round(e)} m · ${grade >= 0 ? '+' : ''}${(grade * 100).toFixed(1)}%`;
 }
 
 function frame(now) {
@@ -158,6 +255,7 @@ function frame(now) {
   if (sub) sub.textContent = `${fmtClock(t)} · ${(dist / 1000).toFixed(1)} / ${(p.total / 1000).toFixed(1)} km`;
   const prog = document.getElementById('day-prog');
   if (prog) prog.style.width = `${p.k * 100}%`;
+  updateChart(p, dist);
   if (p.k >= 1) { finishPlayback(); return; }
   p.raf = requestAnimationFrame(frame);
 }
@@ -190,6 +288,7 @@ function stopPlayback() {
   H.map.off('moveend zoomend', play.redrawTrail);
   play.marker.remove(); play.trail.remove();
   play = null;
+  unmountChart();
   showRecenter(false);
   document.body.classList.remove('day-playing');
 }
