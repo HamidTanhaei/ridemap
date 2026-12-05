@@ -165,6 +165,8 @@ function orbit(p, dot, i, dt, now) {
     ring.style.opacity = kmh < 1 ? '0.35' : '1';
   }
   dot.classList.toggle('fast', kmh >= SPARK_KMH);
+  const sv = document.getElementById('pb-speed-v');
+  if (sv) { sv.textContent = Math.round(kmh); sv.parentElement.classList.toggle('fast', kmh >= SPARK_KMH); }
   if (kmh < SPARK_KMH) return;
   // comet: drop tiny stars from the arc's head; more of them the faster it goes
   p.sparkAcc = (p.sparkAcc || 0) + (dt / 1000) * (12 + (kmh - SPARK_KMH) * 4);
@@ -186,13 +188,19 @@ function orbit(p, dot, i, dt, now) {
 
 const CH_H = 64, PAD_T = 8, PAD_B = 6;
 
+function mountSpeed() {
+  let el = document.getElementById('pb-speed');
+  if (!el) { el = document.createElement('div'); el.id = 'pb-speed'; el.className = 'pb-speed glass'; document.body.appendChild(el); }
+  el.innerHTML = '<b id="pb-speed-v">0</b><span>km/h</span>';
+}
 function mountChart() {
+  mountSpeed();
   let el = document.getElementById('pb-chart');
   if (!el) { el = document.createElement('div'); el.id = 'pb-chart'; el.className = 'pb-chart glass'; document.body.appendChild(el); }
   el.innerHTML = '<div class="pb-ch-head"><b id="pb-ch-title">Ride 1</b><span id="pb-ch-stat">loading heights…</span></div><div class="pb-ch-body" id="pb-ch-body"></div>';
   el.classList.remove('hidden');
 }
-function unmountChart() { document.getElementById('pb-chart')?.remove(); }
+function unmountChart() { document.getElementById('pb-chart')?.remove(); document.getElementById('pb-speed')?.remove(); }
 
 // sample terrain height along each ride (≈ every 20 m, up to 160 samples), lightly smoothed
 async function loadProfiles(p) {
@@ -248,7 +256,13 @@ function drawChart(p, r) {
   pr.X = X; pr.Y = Y;
 }
 
-// move the wheel along the chart; orange while climbing, green otherwise
+// wheel colour follows the slope continuously, like the chart line: green downhill → yellow flat → orange on steep climbs
+function wheelColor(g) {
+  if (g <= 0.03) return gradeColor(g);
+  const t = Math.min(1, (g - 0.03) / 0.05), A = [255, 230, 0], B = [255, 138, 61];
+  return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`;
+}
+// move the wheel along the chart
 function updateChart(p, dist) {
   let r = 0;
   while (r < p.bounds.length - 1 && dist > p.bounds[r][1] + 0.01) r++;
@@ -265,8 +279,9 @@ function updateChart(p, dist) {
   const grade = (pr.ele[b] - pr.ele[a]) / ((pr.xs[b] - pr.xs[a]) || 1);
   const cx = pr.X(x), cy = pr.Y(e) - 9;
   wheel.setAttribute('transform', `translate(${cx.toFixed(1)},${cy.toFixed(1)})`);
-  wheel.querySelector('.w-spokes')?.setAttribute('transform', `rotate(${(x * 3) % 360})`);
-  wheel.classList.toggle('up', grade > 0.01);
+  wheel.querySelector('.w-spokes')?.setAttribute('transform', `rotate(${(((cx - 10) / 9) * 57.2958 % 360).toFixed(1)})`); // rolls: angle = distance / radius
+  const col = wheelColor(grade);
+  wheel.style.setProperty('--wc', col);
   document.getElementById('pbch-done-r')?.setAttribute('width', cx.toFixed(1));
   const cur = document.getElementById('pb-ch-cursor');
   if (cur) { cur.setAttribute('x1', cx.toFixed(1)); cur.setAttribute('x2', cx.toFixed(1)); }
@@ -312,7 +327,7 @@ function frame(now) {
   // HUD
   const t = p.times[i - 1] + (p.times[i] - p.times[i - 1]) * f;
   const sub = document.getElementById('day-sub');
-  if (sub) sub.textContent = `${fmtClock(t)} · ${(dist / 1000).toFixed(1)} / ${(p.total / 1000).toFixed(1)} km · ${Math.round(p.kmh || 0)} km/h`;
+  if (sub) sub.textContent = `${fmtClock(t)} · ${(dist / 1000).toFixed(1)} / ${(p.total / 1000).toFixed(1)} km`;
   const prog = document.getElementById('day-prog');
   if (prog) prog.style.width = `${p.k * 100}%`;
   updateChart(p, dist);
