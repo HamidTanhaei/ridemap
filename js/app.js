@@ -1245,6 +1245,7 @@ applyTheme('gta');
     shareTrophy,
     busy: () => !!rec || autoMode || measure.active || !$('celebrate').classList.contains('hidden') || intro.tourActive(),
     openSheet: (v) => { viewStack = ['home']; sheetView = v; renderRideList(); $('sheet').classList.remove('hidden'); },
+    rerenderHome: () => { if (!$('sheet').classList.contains('hidden') && sheetView === 'home') renderRideList(); },
     onSocial: (data) => {
       localStorage.setItem('ridemap-social', JSON.stringify(data));
       awardsCache = null; renderStats();
@@ -1297,6 +1298,8 @@ applyTheme('gta');
   setTimeout(() => social.checkPending(), 3000);
   const linkUser = new URLSearchParams(location.search).get('u');
   if (linkUser) setTimeout(() => social.openProfileLink(linkUser), 800);
+  const joinCode = new URLSearchParams(location.search).get('j');
+  if (joinCode) setTimeout(() => social.openJoin(joinCode), 900);
   if (NATIVE) {
     const AppPlugin = registerPlugin('App');
     // Android back key: close the top-most thing, step back inside the Activity sheet, otherwise leave the app
@@ -1316,6 +1319,8 @@ applyTheme('gta');
     AppPlugin.addListener('appUrlOpen', ({ url }) => {
       const m = /^ridemap:\/\/u\/([a-z0-9_.]+)/i.exec(url) || /\/u\/([a-z0-9_.]+)/i.exec(url);
       if (m) social.openProfileLink(m[1]);
+      const j = /^ridemap:\/\/join\/([a-z0-9]+)/i.exec(url) || /\/j\/([a-z0-9]+)/i.exec(url);
+      if (j) social.openJoin(j[1]);
     }).catch(() => {});
   }
 })();

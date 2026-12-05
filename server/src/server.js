@@ -15,4 +15,6 @@ for (let i = 0; ; i++) {
 }
 const app = buildApp({ db, secret: API_SECRET, logger: { level: 'info' } });
 await app.listen({ port: Number(PORT), host: HOST });
+// close finished challenges + 24 h reminders
+setInterval(() => app.closeDueChallenges().catch((e) => app.log.error(e)), 60_000);
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, async () => { await app.close(); await db.close(); process.exit(0); });

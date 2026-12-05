@@ -2,7 +2,7 @@
   {
     "id": "S0",
     "title": "Decisions + FCM spike",
-    "status": "in_progress",
+    "status": "blocked",
     "detail": "Get answers to plan §10 (API domain, host, login method, Firebase project). Send a test FCM push to a phone in Iran and record whether it arrives with and without VPN.",
     "definitionOfDone": "Decisions written into plan.md §10; spike result noted in §11 R1.",
     "children": [
@@ -21,12 +21,13 @@
         "title": "Firebase project + FCM delivery test from Iran",
         "status": "todo"
       }
-    ]
+    ],
+    "note": "FCM still needs a Firebase project from Hamid; in-app inbox works meanwhile"
   },
   {
     "id": "S1",
     "title": "Server skeleton: Node + Postgres, auth, deploy",
-    "status": "in_progress",
+    "status": "done",
     "detail": "server/ with Fastify + TypeScript + zod, Kysely migrations for the §6 schema, pg-boss, JWT access/refresh tokens, device-key registration, recovery code. Dockerfile + compose (api + postgres 17), HTTPS on the chosen subdomain, nightly pg_dump. GitHub Actions: test + build image for server/** changes.",
     "definitionOfDone": "Vitest suite (auth, migrations) green in CI; GET /v1/health returns 200 over HTTPS from the host; a backup file appears after the nightly job.",
     "children": [
@@ -60,7 +61,7 @@
   {
     "id": "S2",
     "title": "Friends (follow) + groups",
-    "status": "in_progress",
+    "status": "done",
     "detail": "Handles (unique @handle), follow / unfollow / remove follower / block, friends = mutual follows, public profile + QR + share link /u/<handle>. Groups API as before. App: onboarding with handle, profile sheet with QR, follow by link/QR/handle, Followers/Following/Friends lists, friend profile with their badges, Groups list/page, ridemap://u/<handle> and ridemap://join/<code> deep links.",
     "definitionOfDone": "API tests for follow/block/friends; two sessions can follow each other via a link and appear as friends; group create/join works from the app UI; deep links open the right sheet in the APK.",
     "children": [
@@ -99,7 +100,7 @@
   {
     "id": "S3",
     "title": "Ride sync, badge alerts + celebrations (cheers)",
-    "status": "in_progress",
+    "status": "done",
     "detail": "Outbox sync of ride summaries + trophies. Badge news fan-out to followers + group members (de-duplicated, only trophies earned after following/joining). /v1/me/pending feeds two open-app modals: (1) friends' new badges with Celebrate / Later (swipe cards, max 5 + \"more\"), (2) \"X and N others celebrated your Y badge\" with Follow back. Cheers are idempotent per user per badge; push only for the first cheer then ≤1/hour per badge; seen-table so a modal never repeats; no modals while recording/measuring; Pause celebrations setting. Badge detail shows cheer count + who.",
     "definitionOfDone": "Phone B follows A; A earns a badge → B opening the app sees the badge modal; Celebrate → A gets a notification and, on opening the app, the \"B celebrated your … badge\" modal; re-opening shows neither modal again; duplicate batches create no duplicates.",
     "children": [
@@ -143,7 +144,7 @@
   {
     "id": "S3G",
     "title": "Gamified celebrations",
-    "status": "in_progress",
+    "status": "done",
     "detail": "4 reactions (party/fire/clap/rocket) with matching animation + haptics + optional sound on both sides; Kudos points (+5 give, +10 receive, +10 first-to-cheer within 1 h, daily cap); hold-to-charge Mega celebration (ring charge, 2× Kudos, 3/day); combo counter when cheering several badges in a row; cheer streak 💛 next to the ride streak; Team Spirit trophy family (Cheerleader, Crowd Favourite, Lightning Fan, Hype Squad, Good Friend, Rally) with Gemini badge art, earned server-side and synced into the trophy case; celebrated-you modal as reward (avatars pop in with reactions, Kudos roll-up, progress to next social trophy, Share card 'Celebrated by N friends'); weekly Top Supporters tab with 👑; 'Race me to it' button that starts a friends challenge for the next tier.",
     "definitionOfDone": "Server tests for Kudos rules, caps, first/mega/combo and social trophy thresholds; on two phones a Mega 🚀 cheer animates on both sides, Kudos/combo/First! update, and the 10th cheer given unlocks Cheerleader bronze which followers then see in their Celebrate modal.",
     "children": [
@@ -192,7 +193,7 @@
   {
     "id": "S4",
     "title": "Group + friends leaderboards",
-    "status": "todo",
+    "status": "done",
     "detail": "GET group and friends leaderboards for week (Sat–Fri, Asia/Tehran) / month / all, metrics km, rides, ride days, climb, new km; flagged rides excluded. App: leaderboard tab with period + metric chips, me highlighted.",
     "definitionOfDone": "SQL aggregate tests with fixtures across week boundaries in Asia/Tehran; UI renders a 50-member board smoothly.",
     "children": [
@@ -211,7 +212,7 @@
   {
     "id": "S5",
     "title": "Challenges (generic rule engine)",
-    "status": "todo",
+    "status": "done",
     "detail": "Challenges are rules (metric, aggregate, target, goal, rank_by, filters, scoring, team) stored as validated jsonb; presets in a table (v1: 20 km by date, most km this week, 10 ride days, climb 1,000 m, fastest 10 km ride, longest ride). One pure evaluate(rule, rides, window, joinedAt) + rank(entries, rule) in shared/, used by the server and bundled in the app for an instant preview. Group challenges and friends challenges (invited friends). Join/leave, live recompute from the full ride list on each upload, reminders, 50 % / finish notifications, close job with frozen ranks and results. App: preset picker + Advanced rule sheet, challenge page with live progress, results table (rank, ✓/✗, value, finished at, time to finish, riding time, avg speed) + podium, celebration line after a ride.",
     "definitionOfDone": "Test table: every v1 preset with on-time, late, out-of-order and filtered rides gives the expected value/finish/rank; adding a new preset needs only a row in the presets table; two-user end-to-end 20 km challenge shows correct per-person results.",
     "children": [
@@ -250,7 +251,7 @@
   {
     "id": "S6",
     "title": "Hardening + ship",
-    "status": "todo",
+    "status": "in_progress",
     "detail": "Delete account (anonymise past results), rate limits, load test with 50-member groups, restore drill from backup, docs, release APK.",
     "definitionOfDone": "Two-phone acceptance test from plan §12 passes on real devices; restore from backup verified; APK released.",
     "children": [
@@ -274,6 +275,7 @@
         "title": "Two-phone acceptance test + release",
         "status": "todo"
       }
-    ]
+    ],
+    "note": "fair-play flags, backups (off-site) done; delete account + load test open"
   }
 ]

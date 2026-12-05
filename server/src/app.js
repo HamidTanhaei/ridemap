@@ -7,6 +7,7 @@ import {
   socialEarned, socialProgress,
 } from './social.js';
 import { registerBackup } from './backup.js';
+import { registerGroups } from './groups.js';
 
 const HANDLE_RE = /^[a-z0-9_.]{3,20}$/;
 const TOKEN_TTL_MS = 30 * 86400_000;
@@ -290,6 +291,10 @@ ${u ? `<a href="ridemap://u/${esc(u.handle)}" style="display:inline-block;margin
     const stats = await peopleStats(rows.map((u) => u.id));
     return { users: rows.map((u) => ({ ...publicUser(u), isFollowing: u.is_following, followsMe: u.follows_me, ...stats.get(u.id) })) };
   };
+  // groups, feed, leaderboards, challenges
+  const groups = registerGroups(app, { q, one, auth, ts, now, HttpError, publicUser, peopleStats });
+  app.decorate('closeDueChallenges', groups.closeDue);
+
   // "Nudge" a friend who hasn't ridden lately: one per person per Tehran day
   app.post('/v1/nudges/:userId', { onRequest: auth }, async (req) => {
     const id = userParam(req);
@@ -317,18 +322,23 @@ ${u ? `<a href="ridemap://u/${esc(u.handle)}" style="display:inline-block;margin
       distanceM: { type: 'number', minimum: 0 }, movingS: { type: 'number', minimum: 0 },
       climbM: { type: ['number', 'null'] }, newM: { type: ['number', 'null'] } } } } } }, async (req) => {
     let n = 0;
+    const fresh = [];
     for (const r of req.body) {
       const avg = r.movingS > 0 ? (r.distanceM / 1000) / (r.movingS / 3600) : 0;
       const flagged = avg > 45 || r.endAt < r.startAt || r.movingS > (r.endAt - r.startAt) / 1000 + 120;
+      const existed = await one('select 1 from rides where user_id=$1 and id=$2', [req.uid, r.id]);
       await q(`insert into rides (user_id,id,start_at,end_at,distance_m,moving_s,avg_kmh,climb_m,new_m,flagged,created_at)
         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
         on conflict (user_id,id) do update set end_at=excluded.end_at, distance_m=excluded.distance_m, moving_s=excluded.moving_s,
           avg_kmh=excluded.avg_kmh, climb_m=excluded.climb_m, new_m=excluded.new_m, flagged=excluded.flagged`,
       [req.uid, r.id, ts(r.startAt), ts(r.endAt), Math.round(r.distanceM), Math.round(r.movingS), avg, r.climbM == null ? null : Math.round(r.climbM),
         r.newM == null ? null : Math.round(r.newM), flagged, ts()]);
+      if (!existed) fresh.push({ ...r, flagged });
       n++;
     }
-    return { saved: n };
+    // group feed + challenge progress (returned so the app can say "+8.2 km in Dec 20 km — 14.5 / 20")
+    const challenges = await groups.afterRides(req.uid, fresh);
+    return { saved: n, challenges };
   });
 
   // Trophies earned on the phone. Ones earned before the account existed are stored silently.
@@ -358,6 +368,9 @@ ${u ? `<a href="ridemap://u/${esc(u.handle)}" style="display:inline-block;margin
     for (const f of fans)
       await q('insert into inbox (user_id, kind, payload, created_at) values ($1,$2,$3,$4)',
         [f.id, 'badge', JSON.stringify({ from: publicUser(me), trophyIds }), ts()]);
+    // and in each group's feed
+    for (const g of await q('select group_id from group_members where user_id=$1', [uid]))
+      await q('insert into group_events (group_id, user_id, kind, payload, created_at) values ($1,$2,$3,$4,$5)', [g.group_id, uid, 'badge', JSON.stringify({ trophyIds }), ts()]);
   }
 
   // ---------- what to show when the app opens ----------

@@ -1,6 +1,6 @@
 # 02 — Friends, groups, badge celebrations and challenges (online features)
 
-**Status:** Milestone 1 shipped 2026-12-02 (server + friends + celebrations) · redesigned to the "Kudos celebration screens" design in v1.0.37 (2026-12-03; adds Nudge + friend activity stats) · groups, leaderboards, challenges next
+**Status:** Milestone 1 shipped 2026-12-02 (server + friends + celebrations) · redesigned to the "Kudos celebration screens" design in v1.0.37 (2026-12-03; adds Nudge + friend activity stats) · **Milestone 2 shipped 2026-12-06 (v1.0.56): groups, feed, leaderboards, challenges (group + friends + team goal)** — see §14
 **Owner:** Hamid · **App:** RideMap (web + Android APK) · **New:** `server/` (Node + Postgres)
 
 ## 1. Problem
@@ -387,3 +387,24 @@ GET    /v1/inbox?since=              | POST /v1/inbox:read
 - Top Supporters and "Race me to it".
 - FCM push.
 - Android App Links for https share links. Today the share page has an "Open in RideMap" `ridemap://` button.
+
+## 14. Milestone 2 notes (2026-12-06) — groups, leaderboards, challenges
+
+**Server** (`server/src/groups.js`, `server/src/challenges.js`, migration `005_groups_challenges.sql`):
+- Groups: create (creator = leader), join by 6-char code or `/j/<code>` link page, leave, leader can rename / reset code / pass leadership / remove; a leaving leader hands over to the longest member; last one out deletes the group. Limits 50 members, 10 groups per rider.
+- Feed (`group_events`): created, joined, left/removed, leader, ride (≥ 2 km, after joining), badge, challenge_new / finish / team_done / closed.
+- Leaderboard: week (Sat–Fri Tehran) / month / all × km, rides, ride days, climb, new streets, riding time; ties share a rank; flagged rides excluded.
+- Challenge engine = §4 rule JSON, 9 presets: distance race, most km, ride days, climb, fastest N-km ride, longest ride, explorer (new streets), early birds (5–9 am), **team goal** (shared total — collaboration beats competition for casual riders).
+  Joining on day 1 counts that day's rides; later joins count from then on; > 45 km/h rides ignored.
+- Live progress recomputed on every ride upload; `/v1/rides/batch` returns per-challenge progress so the app toasts "+12.3 km in “December 20 km race” · 12.3 / 20 km".
+- Notifications (in-app inbox → phone notification): group_join, challenge_new / invite / joined / half / finish / team_done, 24 h reminder, results ("You won" / "#3 of 4"). Closing runs every minute (`closeDueChallenges`) and lazily on reads.
+- Friends challenges: invite mutual friends directly (no group); invitees see it and join.
+- `rides` + `ride_tracks` are hash-partitioned by user_id (see 04-server-save-routes).
+- Tests: `server/test/groups.test.js` (10 tests incl. engine table); all 24 server tests pass.
+
+**App** (`js/groups-ui.js`, hooked into social-ui): Activity → *Groups & challenges* card (running challenges with progress, my groups, Create / Join with code, All challenges);
+group page (header + invite code + share, tabs Challenges / Ranking / Feed / Members, podium); new challenge (preset grid, goal, duration chips, name; friends picker for friends challenges);
+challenge page (goal, countdown, my big number + bar, Join, live board, results with podium, ✓/✗, finished at, time to finish, riding time, avg speed; leave / cancel);
+"Challenge friends" row on the Friends page; deep links `ridemap://join/<code>`, `?j=<code>`. e2e `pptr/groups-e2e.mjs` (12 checks + 10 screenshots).
+
+**Still open:** FCM push (needs a Firebase project), Top Supporters tab, "Race me to it" from a badge modal, Android App Links for https share links.

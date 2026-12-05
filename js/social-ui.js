@@ -1,9 +1,10 @@
 // Friends + celebrations UI: profile setup, my profile (QR / share / lists), friend profiles,
 // and the two open-app modals ("friends earned badges → Celebrate", "your friends celebrated you").
-import { api, account, signedIn, register, recover, login, handleAvailable, updateLocalProfile, queueRides, queueTrophies, flush, SHARE_BASE } from './api.js';
+import { api, account, signedIn, register, recover, login, handleAvailable, updateLocalProfile, queueRides, queueTrophies, flush, SHARE_BASE, setChallengeHook } from './api.js';
 import { TROPHY_BY_ID, TROPHIES } from './awards.js';
 import { medalSVG, badgeURL, RIBBONS, TIER_NAMES } from './medals.js';
 import { playReaction, rollUp, REACTION_EMOJI } from './fx.js';
+import * as groups from './groups-ui.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const ago = (t) => {
@@ -71,6 +72,8 @@ export function initSocial(h) {
   host = h;
   document.getElementById('btn-sheet-extra')?.addEventListener('click', (e) => { if (extraAct) onSocialClick(e.currentTarget); });
   if (signedIn()) refreshMe();
+  groups.initGroups({ ...h, shareBase: SHARE_BASE, celebrate: () => playReaction('party', document.getElementById('toast')) });
+  setChallengeHook((list) => groups.onChallengeProgress(list));
   addEventListener('online', () => flush());
   setInterval(() => { if (document.visibilityState === 'visible') pollInbox(); }, 60_000);
   document.addEventListener('visibilitychange', () => {
@@ -109,7 +112,7 @@ export function socialHomeHTML() {
   return `<h3 class="act-h">Friends</h3><button class="kd-home" data-act="soc-me">
     <div class="kd-prof">${ringAv(a, 58)}<div class="kd-prof-name"><b>${esc(a.displayName)}</b><span>@${esc(a.handle)}</span></div></div>
     ${tilesHTML([['k', 'K', s ? s.kudos.toLocaleString('en-US') : '–', 'Kudos'], ['fire', ic('fire', 15), s ? s.cheerStreak : '–', 'Cheer streak'],
-      ['cyan', ic('people', 15), me ? me.followers : '–', 'Followers'], ['purple', ic('bike', 15), me ? me.following : '–', 'Following']])}</button>`;
+      ['cyan', ic('people', 15), me ? me.followers : '–', 'Followers'], ['purple', ic('bike', 15), me ? me.following : '–', 'Following']])}</button>${groups.groupsHomeHTML()}`;
 }
 const tilesHTML = (tiles) => `<div class="kd-tiles">${tiles.map(([c, i, v, l]) => `<div class="kd-tile"><span class="kd-coin ${c}">${i}</span><b>${v}</b><span>${l}</span></div>`).join('')}</div>`;
 
@@ -131,6 +134,7 @@ export function leaveSocial() { setExtra(null, null); }
 export async function renderSocialView(el, v, setTitle) {
   const [, kind, arg] = v.match(/^social:([a-z]+):?(.*)$/) || [];
   setExtra(null, null);
+  if (groups.handles(kind)) return groups.renderView(el, kind, arg, setTitle, setExtra);
   if (kind === 'setup') { setTitle('Your profile'); el.innerHTML = setupHTML(); return wireSetup(el); }
   if (kind === 'recover') { setTitle('Sign in'); el.innerHTML = recoverHTML(); return; }
   if (kind === 'password') { setTitle('Password'); el.innerHTML = '<div class="soc-loading"><i></i></div>'; await refreshMe(); el.innerHTML = passwordHTML(); return; }
@@ -300,6 +304,8 @@ function friendsBody() {
   return `${me?.user?.hasPassword ? '' : passwordRowHTML()}<div class="kd-seg">${[['friends', `Friends · ${friends.length}`], ['following', 'Following'], ['followers', 'Followers']]
       .map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="soc-tab" data-tab="${k}">${l}</button>`).join('')}</div>
     ${searchHTML()}
+    ${friends.length ? `<button class="kd-row kd-glass" data-act="gr-cnew" data-gid="friends"><span class="kd-coin fire" style="--c:42px">${ic('fire', 20)}</span>
+      <div class="kd-who"><span class="name">Challenge friends</span><span class="sub">A quick race — first to 20 km, most km this week…</span></div></button>` : ''}
     ${fresh.length ? `<h2 class="kd-label">New badges to celebrate <span class="n">${fresh.length}</span></h2>
       <div class="kd-list">${fresh.map((b) => `<div class="kd-row hot" data-user="${esc(b.user.handle)}">${av(b.user, 46)}
         <div class="kd-who"><span class="name">${esc(b.user.displayName)}</span><span class="sub">earned <b class="gold">${esc(trophyName(b.trophyId))}</b> · ${ago(b.earnedAt)}</span></div>
@@ -339,6 +345,7 @@ function userHTML(p) {
 export async function onSocialClick(t) {
   const act = t.dataset.act;
   if (t.dataset.user && !act) { host.openView(`social:user:${t.dataset.user}`); return true; }
+  if (act?.startsWith('gr-')) return groups.onClick(t);
   if (!act?.startsWith('soc-')) return false;
   const run = async (fn) => { t.classList.add('busy'); try { await fn(); } catch (e) { host.toast(e.code === 'handle_taken' ? 'That username is taken.' : `Couldn’t do that — ${e.message}`); } finally { t.classList.remove('busy'); } };
   switch (act) {
@@ -450,6 +457,7 @@ export async function onSocialClick(t) {
 }
 
 export function onSocialInput(e) {
+  groups.onInput(e);
   if (e.target.id === 'soc-q') {
     clearTimeout(onSocialInput._t);
     const q = e.target.value.trim();
@@ -495,7 +503,8 @@ async function pollInbox() {
       i.kind === 'cheer' ? [`${REACTION_EMOJI[i.reaction] || '🎉'} ${i.from.displayName} celebrated your ${trophyName(i.trophyId)}${i.mega ? ' — MEGA!' : ''}`, 'Tap to see who cheered'] :
       i.kind === 'follow' ? [`${i.from.displayName} started following you`, i.followBack ? 'Follow back to celebrate each other' : ''] :
       i.kind === 'nudge' ? [`👋 ${i.from.displayName} nudged you`, 'Time for a ride? 🚴'] :
-      i.kind === 'trophy' ? [`New award: ${i.trophyIds.map(trophyName).join(', ')} 🏅`, 'Team Spirit'] : null).filter(Boolean);
+      i.kind === 'trophy' ? [`New award: ${i.trophyIds.map(trophyName).join(', ')} 🏅`, 'Team Spirit'] : groups.inboxLine(i)).filter(Boolean);
+    if (items.some((i) => groups.isGroupKind(i.kind))) groups.refresh();
     if (document.visibilityState === 'hidden' && host.notify) host.notify(lines);
     else if (lines.length) {
       host.toast(lines[lines.length - 1][0]);
@@ -732,3 +741,7 @@ export function openProfileLink(handle) {
   host.openSheet(`social:user:${handle.toLowerCase()}`);
 }
 export const socialTrophyIds = TROPHIES.filter((t) => t.family === 'team').map((t) => t.id);
+
+// shared with groups-ui.js
+export { esc, ago, ic, av };
+export const openJoin = (code) => groups.openJoin(code);

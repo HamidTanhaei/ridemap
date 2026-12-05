@@ -87,6 +87,8 @@ export function queueTrophies(earned) {
 }
 
 let flushing = null;
+let challengeHook = null;
+export const setChallengeHook = (fn) => { challengeHook = fn; };
 export function flush() {
   if (!signedIn() || !navigator.onLine) return Promise.resolve(false);
   if (flushing) return flushing;
@@ -95,7 +97,8 @@ export function flush() {
     const rides = Object.values(o.rides), trophies = Object.values(o.trophies);
     for (let i = 0; i < rides.length; i += 200) {
       const part = rides.slice(i, i + 200);
-      await api('POST', '/v1/rides/batch', part);
+      const res = await api('POST', '/v1/rides/batch', part);
+      if (res?.challenges?.length) challengeHook?.(res.challenges);
       const cur = outbox(); for (const r of part) delete cur.rides[r.id]; saveOutbox(cur);
     }
     if (trophies.length) {
