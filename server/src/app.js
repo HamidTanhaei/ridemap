@@ -8,6 +8,7 @@ import {
 } from './social.js';
 import { registerBackup } from './backup.js';
 import { registerGroups } from './groups.js';
+import { registerSensorLab } from './sensorlab.js';
 import { periodStart } from './challenges.js';
 
 const HANDLE_RE = /^[a-z0-9_.]{3,20}$/;
@@ -526,6 +527,8 @@ ${u ? `<a href="ridemap://u/${esc(u.handle)}" style="display:inline-block;margin
 
   // ---------- route backup (server-save-routes) ----------
   registerBackup(app, { q, one, auth, ts, now, HttpError });
+  // cadence lab: raw sensor sessions
+  registerSensorLab(app, { q, one, auth, ts, HttpError });
 
   return app;
 }

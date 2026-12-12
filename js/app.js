@@ -891,7 +891,7 @@ function homeHTML(days, goals) {
         <span class="act-count">${d.rides.length} ride${d.rides.length > 1 ? 's' : ''} ›</span></button>`;
     }
   }
-  h += `<div class="act-foot"><button data-act="intro">▶ Replay intro</button><button data-act="export">Export backup</button><button data-act="import">Import backup</button><button data-act="clear" class="danger">Delete all</button></div>`;
+  h += `<div class="act-foot"><button data-act="intro">▶ Replay intro</button><button data-act="lab-home">Cadence lab (beta)</button><button data-act="export">Export backup</button><button data-act="import">Import backup</button><button data-act="clear" class="danger">Delete all</button></div>`;
   return h;
 }
 
@@ -1273,6 +1273,13 @@ applyTheme('gta');
     shareTrophy,
     busy: () => !!rec || autoMode || measure.active || !$('celebrate').classList.contains('hidden') || intro.tourActive(),
     openSheet: (v) => { viewStack = ['home']; sheetView = v; renderRideList(); $('sheet').classList.remove('hidden'); },
+    rideId: () => rec?.id || null,
+    saveFile: async (name, text, type) => {
+      if (!NativeShare) return download(name, text, type);
+      const b64 = btoa(unescape(encodeURIComponent(text)));
+      const { uri } = await NativeShare.fs.writeFile({ path: name, data: b64, directory: 'CACHE' });
+      await NativeShare.share.share({ title: name, url: uri });
+    },
     rerenderHome: () => { if (!$('sheet').classList.contains('hidden') && sheetView === 'home') renderRideList(); },
     onSocial: (data) => {
       localStorage.setItem('ridemap-social', JSON.stringify(data));

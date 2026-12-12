@@ -5,6 +5,7 @@ import { TROPHY_BY_ID, TROPHIES } from './awards.js';
 import { medalSVG, badgeURL, RIBBONS, TIER_NAMES } from './medals.js';
 import { playReaction, rollUp, REACTION_EMOJI } from './fx.js';
 import * as groups from './groups-ui.js';
+import * as lab from './sensorlab.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const ago = (t) => {
@@ -72,6 +73,7 @@ export function initSocial(h) {
   host = h;
   document.getElementById('btn-sheet-extra')?.addEventListener('click', (e) => { if (extraAct) onSocialClick(e.currentTarget); });
   if (signedIn()) refreshMe();
+  lab.initSensorLab(h);
   groups.initGroups({ ...h, shareBase: SHARE_BASE, celebrate: () => playReaction('party', document.getElementById('toast')) });
   setChallengeHook((list) => groups.onChallengeProgress(list));
   addEventListener('online', () => flush());
@@ -135,6 +137,7 @@ export async function renderSocialView(el, v, setTitle) {
   const [, kind, arg] = v.match(/^social:([a-z]+):?(.*)$/) || [];
   setExtra(null, null);
   if (groups.handles(kind)) return groups.renderView(el, kind, arg, setTitle, setExtra);
+  if (lab.handles(kind)) return lab.renderView(el, kind, arg, setTitle);
   if (kind === 'setup') { setTitle('Your profile'); el.innerHTML = setupHTML(); return wireSetup(el); }
   if (kind === 'recover') { setTitle('Sign in'); el.innerHTML = recoverHTML(); return; }
   if (kind === 'password') { setTitle('Password'); el.innerHTML = '<div class="soc-loading"><i></i></div>'; await refreshMe(); el.innerHTML = passwordHTML(); return; }
@@ -346,6 +349,7 @@ export async function onSocialClick(t) {
   const act = t.dataset.act;
   if (t.dataset.user && !act) { host.openView(`social:user:${t.dataset.user}`); return true; }
   if (act?.startsWith('gr-')) return groups.onClick(t);
+  if (act?.startsWith('lab-')) return lab.onClick(t);
   if (!act?.startsWith('soc-')) return false;
   const run = async (fn) => { t.classList.add('busy'); try { await fn(); } catch (e) { host.toast(e.code === 'handle_taken' ? 'That username is taken.' : `Couldn’t do that — ${e.message}`); } finally { t.classList.remove('busy'); } };
   switch (act) {

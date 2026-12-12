@@ -1,0 +1,15 @@
+{
+  "feature": "05-cadence",
+  "status": "phase-1",
+  "tasks": [
+    { "id": "C1.1", "title": "Native SensorRecorder plugin + foreground service: gyro + accel 50 Hz, monotonic timestamps, 10 s batch files, meta.json", "status": "done" },
+    { "id": "C1.2", "title": "Browser DeviceMotion fallback with the same batch format (IndexedDB)", "status": "done" },
+    { "id": "C1.3", "title": "Server: sessions + batches (hash-partitioned), dedupe, quality stats, CSV/JSON export, owner-only", "status": "done" },
+    { "id": "C1.4", "title": "Uploader with retry; delete local batch only after ack", "status": "done" },
+    { "id": "C1.5", "title": "Cadence lab UI: labels, phone position, start/stop, live rates, revolutions, notes, reference CSV, sessions, export", "status": "done" },
+    { "id": "C1.6", "title": "Real-device check: rates, screen-off recording, battery (Hamid)", "status": "todo" },
+    { "id": "C2.1", "title": "Collect labelled sessions (8 situations × orientations)", "status": "todo" },
+    { "id": "C2.2", "title": "Offline analysis + algorithm selection, hold-out validation (≤5 % count error)", "status": "todo" },
+    { "id": "C3.1", "title": "Live cadence engine in the app + ride summaries", "status": "todo" }
+  ]
+}

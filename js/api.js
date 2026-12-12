@@ -35,6 +35,16 @@ async function token(force = false) {
   return t;
 }
 
+// text responses (CSV export)
+export async function apiText(path) {
+  const go = async (t) => {
+    const r = await fetch(API_BASE + path, { headers: { authorization: `Bearer ${t}` } });
+    if (!r.ok) throw new ApiError(r.status, await r.json().catch(() => null));
+    return r.text();
+  };
+  try { return await go(await token()); } catch (e) { if (e.status !== 401) throw e; return go(await token(true)); }
+}
+
 export async function api(method, path, body) {
   try { return await raw(method, path, body, await token()); } catch (e) {
     if (e.status !== 401) throw e;

@@ -32,6 +32,12 @@
 
         </activity>
 
+        <!-- Cadence lab: raw gyro/accel recording with the phone in a pocket (screen off) -->
+        <service
+            android:name=".SensorRecorderService"
+            android:exported="false"
+            android:foregroundServiceType="health|location" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -52,5 +58,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 </manifest>
